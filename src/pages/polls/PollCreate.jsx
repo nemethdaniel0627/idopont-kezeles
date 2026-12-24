@@ -1,27 +1,13 @@
-import React, { useMemo, useState } from "react";
+import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
-import {
-    Accordion, AccordionDetails, AccordionSummary, Alert, Autocomplete, Button, Checkbox, FormControlLabel, MenuItem, Step, StepLabel, Stepper,
-    TextField, ToggleButton, ToggleButtonGroup
-} from "@mui/material";
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import { DateTimeField, HuLocalizationProvider } from "../../components/HuPickers";
+import { Alert, Button, MenuItem, Step, StepLabel, Stepper, TextField, ToggleButton, ToggleButtonGroup } from "@mui/material";
 import AdminPage from "../../components/AdminPage";
 import DayPicker from "../../components/polls/DayPicker";
+import PollSettings, { DEFAULT_TIME_ZONE } from "../../components/polls/PollSettings";
 import { errorMessage } from "../../modules/api";
 import { useSettings } from "../../auth/SettingsContext";
-import { WEEK_DAYS, describeDays, durationText, timeOptions, toMinutes } from "../../modules/pollSlots";
-
-const DEFAULT_TIME_ZONE = "Europe/Budapest";
-
-// The zones the browser knows, the default first
-function timeZones() {
-    const zones = typeof Intl.supportedValuesOf === "function"
-        ? Intl.supportedValuesOf("timeZone")
-        : ["Europe/London", "Europe/Berlin", "Europe/Bucharest", "America/New_York", "Asia/Tokyo", "UTC"];
-    return [DEFAULT_TIME_ZONE, ...zones.filter(zone => zone !== DEFAULT_TIME_ZONE)];
-}
+import { WEEK_DAYS, WHOLE_DAY, describeDays, durationText, timeOptions, toMinutes } from "../../modules/pollSlots";
 
 // A new poll in two steps, like the reference: first the days, then the name and the times
 export default function PollCreate() {
@@ -37,7 +23,6 @@ export default function PollCreate() {
     });
     const [error, setError] = useState("");
     const [saving, setSaving] = useState(false);
-    const zones = useMemo(timeZones, []);
     const set = (field, value) => setForm(previous => ({ ...previous, [field]: value }));
 
     const dayCount = mode === "dates" ? dates.size : weekDays.length;
@@ -48,13 +33,22 @@ export default function PollCreate() {
         return next;
     });
 
-    const windowMinutes = toMinutes(form.dayEnd) - toMinutes(form.dayStart);
+    // Marking whole days: the window is the whole day and there is no meeting length. The window chosen before
+    // stays in the form, so it comes back with a shorter slot.
+    const wholeDay = form.slotMinutes === WHOLE_DAY;
+    const dayStart = wholeDay ? "00:00" : form.dayStart;
+    const dayEnd = wholeDay ? "24:00" : form.dayEnd;
+    const windowMinutes = toMinutes(dayEnd) - toMinutes(dayStart);
     const meetingOptions = timeOptions(form.slotMinutes, form.slotMinutes, Math.max(form.slotMinutes, windowMinutes))
         .map(toMinutes).filter(minutes => minutes <= windowMinutes);
 
     // A new slot size moves the window onto its grid
     const changeSlot = (event, value) => {
         if (value === null) return;
+        if (value === WHOLE_DAY) {
+            setForm(previous => ({ ...previous, slotMinutes: value, meetingMinutes: "" }));
+            return;
+        }
         const snap = (time, latest) => {
             const minutes = Math.min(Math.round(toMinutes(time) / value) * value, latest);
             return timeOptions(value)[minutes / value];
@@ -76,8 +70,8 @@ export default function PollCreate() {
                 mode,
                 dates: mode === "dates" ? [...dates] : null,
                 weekDays: mode === "weekdays" ? weekDays : null,
-                dayStart: form.dayStart,
-                dayEnd: form.dayEnd,
+                dayStart,
+                dayEnd,
                 slotMinutes: form.slotMinutes,
                 meetingMinutes: form.meetingMinutes === "" ? null : form.meetingMinutes,
                 deadline: form.hasDeadline ? form.deadline : null,
@@ -145,10 +139,10 @@ export default function PollCreate() {
 
                     <h3>Milyen időközben találkoznátok?</h3>
                     <div className="admin-section_row">
-                        <TextField select label="Ettől" value={form.dayStart} onChange={event => set("dayStart", event.target.value)}>
+                        <TextField select label="Ettől" value={dayStart} disabled={wholeDay} onChange={event => set("dayStart", event.target.value)}>
                             {timeOptions(form.slotMinutes, 0, 24 * 60 - form.slotMinutes).map(time => <MenuItem key={time} value={time}>{time}</MenuItem>)}
                         </TextField>
-                        <TextField select label="Eddig" value={form.dayEnd} onChange={event => set("dayEnd", event.target.value)}
+                        <TextField select label="Eddig" value={dayEnd} disabled={wholeDay} onChange={event => set("dayEnd", event.target.value)}
                             error={windowMinutes <= 0} helperText={windowMinutes <= 0 ? "A vége legyen a kezdete után!" : undefined}>
                             {timeOptions(form.slotMinutes, form.slotMinutes).map(time => <MenuItem key={time} value={time}>{time}</MenuItem>)}
                         </TextField>
@@ -159,41 +153,24 @@ export default function PollCreate() {
                             <ToggleButton value={15}>15 perc</ToggleButton>
                             <ToggleButton value={30}>30 perc</ToggleButton>
                             <ToggleButton value={60}>60 perc</ToggleButton>
+                            <ToggleButton value={WHOLE_DAY}>Egész nap</ToggleButton>
                         </ToggleButtonGroup>
-                        <p className="admin-section_hint poll-create_field-hint">A válaszolók ekkora egységekben jelölik be, mikor érnek rá.</p>
+                        <p className="admin-section_hint poll-create_field-hint">
+                            {wholeDay
+                                ? "A válaszolók egész napokat jelölnek be, órák nélkül."
+                                : "A válaszolók ekkora egységekben jelölik be, mikor érnek rá."}
+                        </p>
                     </div>
-                    <TextField select label="A megbeszélés hossza" value={form.meetingMinutes}
-                        onChange={event => set("meetingMinutes", event.target.value)}
-                        helperText="Maga a találkozó ennyi ideig tart: az eredményben csak az ennél nem rövidebb közös időpontok jelennek meg.">
-                        <MenuItem value="">Nincs megadva</MenuItem>
-                        {meetingOptions.map(minutes => <MenuItem key={minutes} value={minutes}>{durationText(minutes)}</MenuItem>)}
-                    </TextField>
-
-                    <h3>Beállítások</h3>
-                    <FormControlLabel label="Határidő a válaszokra"
-                        control={<Checkbox checked={form.hasDeadline} onChange={() => set("hasDeadline", !form.hasDeadline)} />} />
-                    {form.hasDeadline
-                        ? <HuLocalizationProvider>
-                            <DateTimeField label="Határidő" value={form.deadline} disablePast onChange={value => set("deadline", value)}
-                                helperText="Utána már nem lehet válaszolni." />
-                        </HuLocalizationProvider>
-                        : <></>}
-                    <FormControlLabel label="Mindenki láthatja a válaszokat és az eredményt"
-                        control={<Checkbox checked={form.answersVisible} onChange={() => set("answersVisible", !form.answersVisible)} />} />
-                    {!form.answersVisible
-                        ? <p className="admin-section_hint">Így csak te és az adminok látjátok, ki mikor ér rá.</p>
+                    {!wholeDay
+                        ? <TextField select label="A megbeszélés hossza" value={form.meetingMinutes}
+                            onChange={event => set("meetingMinutes", event.target.value)}
+                            helperText="Maga a találkozó ennyi ideig tart: az eredményben csak az ennél nem rövidebb közös időpontok jelennek meg.">
+                            <MenuItem value="">Nincs megadva</MenuItem>
+                            {meetingOptions.map(minutes => <MenuItem key={minutes} value={minutes}>{durationText(minutes)}</MenuItem>)}
+                        </TextField>
                         : <></>}
 
-                    {/* Rarely changed, so out of the way */}
-                    <Accordion disableGutters elevation={0} className="poll-create_more">
-                        <AccordionSummary expandIcon={<ExpandMoreIcon />}>További beállítások (időzóna: {form.timeZone})</AccordionSummary>
-                        <AccordionDetails>
-                            <Autocomplete options={zones} value={form.timeZone} disableClearable
-                                onChange={(event, value) => set("timeZone", value)}
-                                renderInput={params => <TextField {...params} label="Időzóna"
-                                    helperText="A napi időablak és a válaszok ebben az időzónában értendők." />} />
-                        </AccordionDetails>
-                    </Accordion>
+                    <PollSettings form={form} set={set} />
 
                     <div className="admin-section_actions poll-create_actions">
                         <Button onClick={() => setStep(1)} disabled={saving}>Vissza</Button>

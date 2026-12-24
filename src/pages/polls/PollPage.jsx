@@ -10,6 +10,7 @@ import InsightsIcon from '@mui/icons-material/Insights';
 import LinkIcon from '@mui/icons-material/Link';
 import LockIcon from '@mui/icons-material/Lock';
 import DeleteIcon from '@mui/icons-material/Delete';
+import EditIcon from '@mui/icons-material/Edit';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
 import AdminPage from "../../components/AdminPage";
@@ -19,7 +20,7 @@ import { useAuth } from "../../auth/AuthContext";
 import { errorMessage } from "../../modules/api";
 import { copyText } from "../../modules/clipboard";
 import Calendar from "../../modules/Calendar";
-import { describeDays, dayLabel, durationText, rangeText, toMinutes, toTime } from "../../modules/pollSlots";
+import { WHOLE_DAY, describeDays, durationText, rangeText, toMinutes, toTime } from "../../modules/pollSlots";
 import { privateLink, remember, remembered } from "../../modules/pollStorage";
 
 const nameKey = name => name.trim().replace(/\s+/g, " ").toLowerCase();
@@ -36,7 +37,7 @@ function PollInfo({ data }) {
             {poll.description ? <p className="poll-info_description">{poll.description}</p> : <></>}
             <dl className="poll-info_settings">
                 <div><dt>Napok</dt><dd>{describeDays(poll)}</dd></div>
-                <div><dt>Időablak</dt><dd>{poll.dayStart}–{poll.dayEnd}, {poll.slotMinutes} perces sávok</dd></div>
+                <div><dt>Időablak</dt><dd>{poll.slotMinutes === WHOLE_DAY ? "Egész nap" : `${poll.dayStart}–${poll.dayEnd}, ${poll.slotMinutes} perces sávok`}</dd></div>
                 {poll.meetingMinutes ? <div><dt>Megbeszélés hossza</dt><dd>{durationText(poll.meetingMinutes)}</dd></div> : <></>}
                 {poll.deadline ? <div><dt>Határidő</dt><dd>{Calendar.getDateWithFormat(new Date(poll.deadline), true)}</dd></div> : <></>}
                 <div><dt>Időzóna</dt><dd>{poll.timeZone}</dd></div>
@@ -69,7 +70,9 @@ export default function PollPage() {
     const [saveError, setSaveError] = useState("");
     const [newLink, setNewLink] = useState(false);
     const [confirm, setConfirm] = useState(null);
-    const [message, setMessage] = useState(null);
+    // Right after editing the poll: says that it is saved
+    const [message, setMessage] = useState(location.state && location.state.edited
+        ? { severity: "success", text: "Az egyeztetés módosításait elmentettük." } : null);
     // Right after creating: the link to send is shown at the top
     const [created, setCreated] = useState(Boolean(location.state && location.state.created));
     // The slot clicked before answering, marked once the name is given
@@ -78,9 +81,9 @@ export default function PollPage() {
     const [linkDialog, setLinkDialog] = useState(false);
     const [menuAnchor, setMenuAnchor] = useState(null);
 
-    // The key leaves the address bar once it is remembered; "created" is shown once
+    // The key leaves the address bar once it is remembered; "created" and "edited" are shown once
     useEffect(() => {
-        if (new URLSearchParams(location.search).has("valasz") || (location.state && location.state.created)) {
+        if (new URLSearchParams(location.search).has("valasz") || (location.state && (location.state.created || location.state.edited))) {
             navigate(location.pathname, { replace: true, state: null });
         }
     }, [location, navigate]);
@@ -251,13 +254,15 @@ export default function PollPage() {
     if (data === null) return <></>;
 
     const { poll } = data;
+    // Whole days are marked instead of time slots
+    const wholeDay = poll.slotMinutes === WHOLE_DAY;
     const pollLink = `${window.location.origin}/egyeztetes/${key}`;
     const total = data.answers ? data.answers.length : 0;
     const namesIn = slot => data.answers ? data.answers.filter(answer => answer.slots.includes(slot)).map(answer => answer.name) : [];
     const focused = focusedSlot ? (() => {
         const [day, time] = focusedSlot.split(" ");
         const names = namesIn(focusedSlot);
-        return { label: `${dayLabel(day)} ${time}–${toTime(toMinutes(time) + poll.slotMinutes)}`, names };
+        return { label: rangeText({ day, from: time, to: toTime(toMinutes(time) + poll.slotMinutes) }), names };
     })() : null;
 
     const common = data.results ? data.results.common : [];
@@ -279,6 +284,9 @@ export default function PollPage() {
             </Button>
             : <></>}
         <Menu anchorEl={menuAnchor} open={menuAnchor !== null} onClose={() => setMenuAnchor(null)}>
+            <MenuItem component={Link} to={`/egyeztetes/${key}/szerkesztes`}>
+                <ListItemIcon><EditIcon fontSize="small" /></ListItemIcon>Szerkesztés
+            </MenuItem>
             <MenuItem onClick={() => { setMenuAnchor(null); setVisibility(!poll.answersVisible); }}>
                 <ListItemIcon>{poll.answersVisible ? <VisibilityOffIcon fontSize="small" /> : <VisibilityIcon fontSize="small" />}</ListItemIcon>
                 {poll.answersVisible ? "Válaszok elrejtése a résztvevők elől" : "Válaszok megmutatása mindenkinek"}
@@ -349,12 +357,15 @@ export default function PollPage() {
 
                     {editing
                         ? <div className="poll-answers_editing" role="status">
-                            <p><strong>{respondent.name}</strong>, jelöld be, mikor érsz rá!</p>
+                            <p><strong>{respondent.name}</strong>, jelöld be, {wholeDay ? "mely napokon" : "mikor"} érsz rá!</p>
                             <p className="admin-section_hint poll-answers_hint-mouse">
-                                Egérrel húzva több idősávot is kijelölhetsz vagy törölhetsz.
-                                A nap nevére kattintva az egész napot kijelölöd vagy törlöd.
+                                {wholeDay
+                                    ? "Kattints azokra a napokra, amikor ráérsz. Egérrel húzva több napot is kijelölhetsz vagy törölhetsz."
+                                    : "Egérrel húzva több idősávot is kijelölhetsz vagy törölhetsz. A nap nevére kattintva az egész napot kijelölöd vagy törlöd."}
                             </p>
-                            <p className="admin-section_hint poll-answers_hint-touch">Koppints az idősávokra, vagy a nap nevére az egész naphoz.</p>
+                            <p className="admin-section_hint poll-answers_hint-touch">
+                                {wholeDay ? "Koppints azokra a napokra, amikor ráérsz." : "Koppints az idősávokra, vagy a nap nevére az egész naphoz."}
+                            </p>
                             {saveError !== "" ? <p className="reservation-form_error" role="alert">{saveError}</p> : <></>}
                             <div className="poll-answers_editing-actions">
                                 <Button onClick={() => setEditing(false)} disabled={saving}>Mégse</Button>
@@ -362,8 +373,8 @@ export default function PollPage() {
                                 <Button onClick={() => setDialogOpen(true)} disabled={saving} aria-label="Név, e-mail, telefon">
                                     <span className="label-long">Név, e-mail, telefon</span><span className="label-short">Adataim</span>
                                 </Button>
-                                <Button variant="contained" onClick={() => save()} disabled={saving} aria-label={`Mentés (${selected.size} sáv)`}>
-                                    <span className="label-long">Mentés ({selected.size} sáv)</span><span className="label-short">Mentés ({selected.size})</span>
+                                <Button variant="contained" onClick={() => save()} disabled={saving} aria-label={`Mentés (${selected.size} ${wholeDay ? "nap" : "sáv"})`}>
+                                    <span className="label-long">Mentés ({selected.size} {wholeDay ? "nap" : "sáv"})</span><span className="label-short">Mentés ({selected.size})</span>
                                 </Button>
                             </div>
                         </div>
@@ -387,15 +398,15 @@ export default function PollPage() {
                         </p>
                         : <></>}
                     {!editing && data.answers && data.answers.length
-                        ? <p className="admin-section_hint">Minél kékebb egy idősáv, annál többen érnek rá; kattints rá, hogy lásd, kik.</p>
+                        ? <p className="admin-section_hint">Minél kékebb egy {wholeDay ? "nap" : "idősáv"}, annál többen érnek rá; kattints rá, hogy lásd, kik.</p>
                         : <></>}
                     {!editing && !own && !data.closed
-                        ? <p className="admin-section_hint">Kattints egy idősávra, vagy az „Időpontjaim megadása” gombra a válaszadáshoz.</p>
+                        ? <p className="admin-section_hint">Kattints egy {wholeDay ? "napra" : "idősávra"}, vagy az „Időpontjaim megadása” gombra a válaszadáshoz.</p>
                         : <></>}
 
                     {own && !editing
                         ? <div className="poll-answers_own">
-                            <p>Saját válaszod: <strong>{own.name}</strong>, {own.slots.length} idősáv.</p>
+                            <p>Saját válaszod: <strong>{own.name}</strong>, {own.slots.length} {wholeDay ? "nap" : "idősáv"}.</p>
                             {editKey
                                 ? <>
                                     {newLink

@@ -114,7 +114,10 @@ $available-hover: #cde7f6;
 }
 
 .poll-grid {
+    position: relative;
     display: grid;
+    // The times, the days, and the times again
+    grid-template-columns: 5.6rem repeat(var(--poll-days), minmax(6.4rem, 1fr)) 5.6rem;
     width: max-content;
     min-width: 100%;
     user-select: none;
@@ -135,6 +138,36 @@ $available-hover: #cde7f6;
         color: #555;
         // The time is at the top edge of its slot
         transform: translateY(-0.7em);
+
+        &.right {
+            padding: 0 0 0 0.8rem;
+            text-align: left;
+        }
+
+        // At a thick line
+        &.lined {
+            color: var(--calendar-dark);
+            font-weight: bold;
+        }
+    }
+
+    // A thick line over the top edge of its row, across all the days; out of the flow, so it moves no cell
+    &_line {
+        position: absolute;
+        top: -0.1rem;
+        left: 0;
+        right: 0;
+        height: 0.3rem;
+        background: var(--calendar-dark);
+        pointer-events: none;
+    }
+
+    &_corner.right,
+    &_time.right {
+        left: auto;
+        right: 0;
+        // Covers the hair-thin gap at the edge where the days scrolling under it would show through
+        box-shadow: 0.2rem 0 0 #fff;
     }
 
     &_day {
@@ -172,6 +205,10 @@ $available-hover: #cde7f6;
         border-top: 1px solid #d8dee9;
         cursor: pointer;
 
+        &.last {
+            border-right: 1px solid #d8dee9;
+        }
+
         &:focus-visible {
             outline: 2px solid var(--calendar-dark);
             outline-offset: -2px;
@@ -197,6 +234,12 @@ $available-hover: #cde7f6;
 .poll-create {
     &_week-days {
         flex-wrap: wrap;
+
+        // The days the poll already has, while editing it
+        .Mui-selected.Mui-disabled {
+            background: $available-pale;
+            color: var(--calendar-dark);
+        }
     }
 
     &_count {
@@ -261,6 +304,25 @@ $available-hover: #cde7f6;
         &:disabled {
             color: #bbb;
             cursor: default;
+        }
+
+        // A day the poll already has, while editing it: paler than the new ones. The ones that have passed are
+        // clickable (outlined), and crossed out once taken out.
+        &.stored {
+            background: $available-pale;
+            color: var(--calendar-dark);
+            font-weight: bold;
+
+            &:not(:disabled) {
+                border-color: $available;
+            }
+
+            &:not(.marked) {
+                background: none;
+                border-style: dashed;
+                color: #666;
+                text-decoration: line-through;
+            }
         }
     }
 }
@@ -393,6 +455,23 @@ $available-hover: #cde7f6;
     height: 1.6rem;
 }
 
+// Whole days are marked: one taller row, its label in the middle
+.poll-grid_whole-day {
+    grid-template-columns: 5.6rem repeat(var(--poll-days), minmax(6.4rem, 1fr));
+
+    .poll-grid_cell {
+        height: 5.2rem;
+        border-bottom: 1px solid #d8dee9;
+    }
+
+    .poll-grid_time {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        transform: none;
+    }
+}
+
 .poll-grid_end {
     height: 1.6rem;
     border-top: 1px solid #d8dee9;
@@ -477,6 +556,16 @@ $available-hover: #cde7f6;
 }
 
 @media only screen and (max-width: 600px) {
+    // The times on the left stay in view while scrolling sideways; a second column would only take room from the days
+    .poll-grid {
+        grid-template-columns: 5.6rem repeat(var(--poll-days), minmax(6.4rem, 1fr));
+    }
+
+    .poll-grid_corner.right,
+    .poll-grid_time.right {
+        display: none;
+    }
+
     // The step's buttons stay in view at the bottom
     .poll-create .admin-section_actions {
         position: sticky;
