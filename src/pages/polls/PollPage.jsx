@@ -10,6 +10,7 @@ import InsightsIcon from '@mui/icons-material/Insights';
 import LinkIcon from '@mui/icons-material/Link';
 import LockIcon from '@mui/icons-material/Lock';
 import DeleteIcon from '@mui/icons-material/Delete';
+import EditIcon from '@mui/icons-material/Edit';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
 import AdminPage from "../../components/AdminPage";
@@ -69,7 +70,9 @@ export default function PollPage() {
     const [saveError, setSaveError] = useState("");
     const [newLink, setNewLink] = useState(false);
     const [confirm, setConfirm] = useState(null);
-    const [message, setMessage] = useState(null);
+    // Right after editing the poll: says that it is saved
+    const [message, setMessage] = useState(location.state && location.state.edited
+        ? { severity: "success", text: "Az egyeztetés módosításait elmentettük." } : null);
     // Right after creating: the link to send is shown at the top
     const [created, setCreated] = useState(Boolean(location.state && location.state.created));
     // The slot clicked before answering, marked once the name is given
@@ -78,9 +81,9 @@ export default function PollPage() {
     const [linkDialog, setLinkDialog] = useState(false);
     const [menuAnchor, setMenuAnchor] = useState(null);
 
-    // The key leaves the address bar once it is remembered; "created" is shown once
+    // The key leaves the address bar once it is remembered; "created" and "edited" are shown once
     useEffect(() => {
-        if (new URLSearchParams(location.search).has("valasz") || (location.state && location.state.created)) {
+        if (new URLSearchParams(location.search).has("valasz") || (location.state && (location.state.created || location.state.edited))) {
             navigate(location.pathname, { replace: true, state: null });
         }
     }, [location, navigate]);
@@ -279,6 +282,9 @@ export default function PollPage() {
             </Button>
             : <></>}
         <Menu anchorEl={menuAnchor} open={menuAnchor !== null} onClose={() => setMenuAnchor(null)}>
+            <MenuItem component={Link} to={`/egyeztetes/${key}/szerkesztes`}>
+                <ListItemIcon><EditIcon fontSize="small" /></ListItemIcon>Szerkesztés
+            </MenuItem>
             <MenuItem onClick={() => { setMenuAnchor(null); setVisibility(!poll.answersVisible); }}>
                 <ListItemIcon>{poll.answersVisible ? <VisibilityOffIcon fontSize="small" /> : <VisibilityIcon fontSize="small" />}</ListItemIcon>
                 {poll.answersVisible ? "Válaszok elrejtése a résztvevők elől" : "Válaszok megmutatása mindenkinek"}

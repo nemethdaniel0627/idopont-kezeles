@@ -8,6 +8,7 @@ import UserRoute from "./auth/UserRoute";
 import MyPolls from "./pages/polls/MyPolls";
 import PollCreate from "./pages/polls/PollCreate";
 import PollPage from "./pages/polls/PollPage";
+import PollEdit from "./pages/polls/PollEdit";
 import PollOverview from "./pages/polls/PollOverview";
 import AdminHome from "./pages/admin/AdminHome";
 import ResourcesAdmin from "./pages/admin/ResourcesAdmin";
@@ -113,6 +114,7 @@ export default function App() {
         <Route path="/egyeztetesek/uj" element={<UserRoute><PollCreate /></UserRoute>} />
         <Route path="/egyeztetes/:key" element={<PollPage />} />
         <Route path="/egyeztetes/:key/attekintes" element={<PollOverview />} />
+        <Route path="/egyeztetes/:key/szerkesztes" element={<UserRoute><PollEdit /></UserRoute>} />
       </Routes>
       <Footer />
       <TermsUpdateDialog />

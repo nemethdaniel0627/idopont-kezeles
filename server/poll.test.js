@@ -4,7 +4,7 @@ process.env.TZ = "Europe/Budapest";
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { daysOf, timesOf, slotsOf, computeResults, isClosed } = require("./pollSlots");
-const { toPollValues, toAnswerValues, toNameKey } = require("./polls");
+const { toPollValues, toPollChanges, toAnswerValues, toNameKey } = require("./polls");
 
 const poll = {
     mode: "dates", dates: ["2026-11-04", "2026-11-03"], weekDays: null,
@@ -96,6 +96,51 @@ test("a new poll with bad settings is refused with a Hungarian message", () => {
     refused({ meetingMinutes: 600 }, /hosszabb a napi időablaknál/);
     refused({ deadline: "2026-10-30T10:00:00" }, /jövőben/);
     refused({ timeZone: "Mars/Olympus" }, /Hibás időzóna/);
+});
+
+// A stored poll, one of its days and its deadline already in the past at `now`
+const stored = {
+    title: "Csapatépítő", description: "", mode: "dates", dates: ["2026-10-30", "2026-11-03"], weekDays: null, dayStart: "09:00",
+    dayEnd: "17:00", slotMinutes: 30, meetingMinutes: 60, deadline: new Date("2026-10-31T10:00:00Z"), timeZone: "Europe/Budapest", answersVisible: true,
+};
+
+test("changing a poll keeps what is not sent, even a deadline that has passed", () => {
+    const kept = toPollChanges(stored, {}, now);
+    assert.deepEqual(kept.dates, stored.dates);
+    assert.equal(kept.title, "Csapatépítő");
+    assert.equal(kept.deadline, stored.deadline);
+    assert.equal(toPollChanges(stored, { deadline: "2026-10-31T10:00:00.000Z" }, now).deadline, stored.deadline);
+    assert.equal(toPollChanges(stored, { deadline: null }, now).deadline, null);
+});
+
+test("a poll's days and daily window can grow", () => {
+    const values = toPollChanges(stored, {
+        dates: ["2026-11-05", "2026-10-30", "2026-11-03"], dayStart: "08:30", dayEnd: "24:00", timeZone: "Europe/London", title: " Új név ",
+    }, now);
+    assert.deepEqual(values.dates, ["2026-10-30", "2026-11-03", "2026-11-05"]);
+    assert.equal(values.dayStart, "08:30");
+    assert.equal(values.dayEnd, "24:00");
+    assert.equal(values.timeZone, "Europe/London");
+    assert.equal(values.title, "Új név");
+    const weekly = { ...stored, mode: "weekdays", dates: null, weekDays: ["kedd"] };
+    assert.deepEqual(toPollChanges(weekly, { weekDays: ["kedd", "hétfő"] }, now).weekDays, ["hétfő", "kedd"]);
+    assert.throws(() => toPollChanges(weekly, { weekDays: ["hétfő"] }, now), /nem vehetők ki/);
+});
+
+test("a change that would break the answers is refused", () => {
+    const refused = (changes, message) => assert.throws(() => toPollChanges(stored, changes, now), message);
+    refused({ dates: ["2026-11-03", "2026-11-05"] }, /nem vehetők ki/);
+    refused({ dates: [...stored.dates, "2026-10-31"] }, /Múltbeli nap/);
+    refused({ dates: "2026-11-05" }, /Hibás dátum/);
+    refused({ dayStart: "10:00" }, /csak bővíthető/);
+    refused({ dayEnd: "16:00" }, /csak bővíthető/);
+    refused({ dayStart: "08:45" }, /30 perces lépésekben/);
+    refused({ slotMinutes: 15 }, /idősávok és a megbeszélés hossza/);
+    refused({ meetingMinutes: null }, /idősávok és a megbeszélés hossza/);
+    refused({ mode: "weekdays" }, /típusa utólag nem/);
+    refused({ deadline: "2026-10-31T12:00:00Z" }, /jövőben/);
+    refused({ timeZone: "Mars/Olympus" }, /Hibás időzóna/);
+    refused({ title: " " }, /Nincs megadva/);
 });
 
 test("an answer may only have the poll's own slots, in the poll's order", () => {

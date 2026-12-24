@@ -1,27 +1,13 @@
-import React, { useMemo, useState } from "react";
+import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
-import {
-    Accordion, AccordionDetails, AccordionSummary, Alert, Autocomplete, Button, Checkbox, FormControlLabel, MenuItem, Step, StepLabel, Stepper,
-    TextField, ToggleButton, ToggleButtonGroup
-} from "@mui/material";
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import { DateTimeField, HuLocalizationProvider } from "../../components/HuPickers";
+import { Alert, Button, MenuItem, Step, StepLabel, Stepper, TextField, ToggleButton, ToggleButtonGroup } from "@mui/material";
 import AdminPage from "../../components/AdminPage";
 import DayPicker from "../../components/polls/DayPicker";
+import PollSettings, { DEFAULT_TIME_ZONE } from "../../components/polls/PollSettings";
 import { errorMessage } from "../../modules/api";
 import { useSettings } from "../../auth/SettingsContext";
 import { WEEK_DAYS, describeDays, durationText, timeOptions, toMinutes } from "../../modules/pollSlots";
-
-const DEFAULT_TIME_ZONE = "Europe/Budapest";
-
-// The zones the browser knows, the default first
-function timeZones() {
-    const zones = typeof Intl.supportedValuesOf === "function"
-        ? Intl.supportedValuesOf("timeZone")
-        : ["Europe/London", "Europe/Berlin", "Europe/Bucharest", "America/New_York", "Asia/Tokyo", "UTC"];
-    return [DEFAULT_TIME_ZONE, ...zones.filter(zone => zone !== DEFAULT_TIME_ZONE)];
-}
 
 // A new poll in two steps, like the reference: first the days, then the name and the times
 export default function PollCreate() {
@@ -37,7 +23,6 @@ export default function PollCreate() {
     });
     const [error, setError] = useState("");
     const [saving, setSaving] = useState(false);
-    const zones = useMemo(timeZones, []);
     const set = (field, value) => setForm(previous => ({ ...previous, [field]: value }));
 
     const dayCount = mode === "dates" ? dates.size : weekDays.length;
@@ -169,31 +154,7 @@ export default function PollCreate() {
                         {meetingOptions.map(minutes => <MenuItem key={minutes} value={minutes}>{durationText(minutes)}</MenuItem>)}
                     </TextField>
 
-                    <h3>Beállítások</h3>
-                    <FormControlLabel label="Határidő a válaszokra"
-                        control={<Checkbox checked={form.hasDeadline} onChange={() => set("hasDeadline", !form.hasDeadline)} />} />
-                    {form.hasDeadline
-                        ? <HuLocalizationProvider>
-                            <DateTimeField label="Határidő" value={form.deadline} disablePast onChange={value => set("deadline", value)}
-                                helperText="Utána már nem lehet válaszolni." />
-                        </HuLocalizationProvider>
-                        : <></>}
-                    <FormControlLabel label="Mindenki láthatja a válaszokat és az eredményt"
-                        control={<Checkbox checked={form.answersVisible} onChange={() => set("answersVisible", !form.answersVisible)} />} />
-                    {!form.answersVisible
-                        ? <p className="admin-section_hint">Így csak te és az adminok látjátok, ki mikor ér rá.</p>
-                        : <></>}
-
-                    {/* Rarely changed, so out of the way */}
-                    <Accordion disableGutters elevation={0} className="poll-create_more">
-                        <AccordionSummary expandIcon={<ExpandMoreIcon />}>További beállítások (időzóna: {form.timeZone})</AccordionSummary>
-                        <AccordionDetails>
-                            <Autocomplete options={zones} value={form.timeZone} disableClearable
-                                onChange={(event, value) => set("timeZone", value)}
-                                renderInput={params => <TextField {...params} label="Időzóna"
-                                    helperText="A napi időablak és a válaszok ebben az időzónában értendők." />} />
-                        </AccordionDetails>
-                    </Accordion>
+                    <PollSettings form={form} set={set} />
 
                     <div className="admin-section_actions poll-create_actions">
                         <Button onClick={() => setStep(1)} disabled={saving}>Vissza</Button>

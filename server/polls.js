@@ -118,6 +118,64 @@ function toPollValues(body, now = new Date()) {
     };
 }
 
+const DAYS_ONLY_ADDED = 'A meglévő napok nem vehetők ki, csak újak adhatók hozzá!';
+
+// Checks the changes of an existing poll ({ field: value }, any of them) and returns the values to store; a field
+// that is not sent stays as it is. The days and the daily window can only grow and the slots stay the same, so
+// every answer given so far stays valid.
+function toPollChanges(poll, body, now = new Date()) {
+    const has = key => Boolean(body) && Object.prototype.hasOwnProperty.call(body, key);
+    const same = (a, b) => (isEmpty(a) && isEmpty(b)) || String(a) === String(b);
+    if (has('mode') && body.mode !== poll.mode) throw new ValidationError('Az egyeztetés típusa utólag nem módosítható!');
+    if ((has('slotMinutes') && !same(body.slotMinutes, poll.slotMinutes))
+        || (has('meetingMinutes') && !same(body.meetingMinutes, poll.meetingMinutes))) {
+        throw new ValidationError('Az idősávok és a megbeszélés hossza utólag nem módosítható!');
+    }
+    if (has('answersVisible') && typeof body.answersVisible !== 'boolean') throw new ValidationError('Hibás láthatóság!');
+
+    const timeZone = has('timeZone') ? body.timeZone : poll.timeZone;
+    if (typeof timeZone !== 'string' || !isValidTimeZone(timeZone)) throw new ValidationError('Hibás időzóna!');
+
+    let { dates, weekDays } = poll;
+    if (poll.mode === 'dates' && has('dates')) {
+        if (!Array.isArray(body.dates) || !body.dates.every(isDate)) throw new ValidationError('Hibás dátum!');
+        dates = [...new Set(body.dates)].sort();
+        if (poll.dates.some(day => !dates.includes(day))) throw new ValidationError(DAYS_ONLY_ADDED);
+        if (dates.length > MAX_DATES) throw new ValidationError(`Legfeljebb ${MAX_DATES} nap választható!`);
+        // The poll's own days may have passed since
+        const today = todayIn(timeZone, now);
+        if (dates.some(day => day < today && !poll.dates.includes(day))) throw new ValidationError('Múltbeli nap nem választható!');
+    }
+    if (poll.mode === 'weekdays' && has('weekDays')) {
+        weekDays = Array.isArray(body.weekDays) ? WEEK_DAYS.filter(day => body.weekDays.includes(day)) : [];
+        if (poll.weekDays.some(day => !weekDays.includes(day))) throw new ValidationError(DAYS_ONLY_ADDED);
+    }
+
+    const dayStart = has('dayStart') ? body.dayStart : poll.dayStart;
+    const dayEnd = has('dayEnd') ? body.dayEnd : poll.dayEnd;
+    if (typeof dayStart !== 'string' || !START_PATTERN.test(dayStart) || typeof dayEnd !== 'string' || !END_PATTERN.test(dayEnd)) {
+        throw new ValidationError('Hibás napi időablak!');
+    }
+    const earlier = toMinutes(poll.dayStart) - toMinutes(dayStart);
+    const later = toMinutes(dayEnd) - toMinutes(poll.dayEnd);
+    if (earlier < 0 || later < 0) throw new ValidationError('A napi időablak csak bővíthető, nem szűkíthető!');
+    // Whole slots on both sides, so the existing slots keep their times
+    if (earlier % poll.slotMinutes !== 0 || later % poll.slotMinutes !== 0) {
+        throw new ValidationError(`A napi időablak ${poll.slotMinutes} perces lépésekben bővíthető!`);
+    }
+
+    // A deadline that has passed may stay as it is, but a new one must be ahead
+    const deadlineKept = !has('deadline')
+        || (!isEmpty(body.deadline) && poll.deadline !== null && new Date(body.deadline).getTime() === new Date(poll.deadline).getTime());
+    return {
+        title: has('title') ? toPollTitle(body.title) : poll.title,
+        description: has('description') ? toDescription(body.description) : poll.description,
+        dates, weekDays, dayStart, dayEnd, timeZone,
+        deadline: deadlineKept ? poll.deadline : toDeadline(body.deadline, now),
+        answersVisible: has('answersVisible') ? body.answersVisible : poll.answersVisible,
+    };
+}
+
 // "Kiss  Anna " and "kiss anna" are the same respondent
 const toNameKey = name => name.trim().replace(/\s+/g, ' ').toLowerCase();
 
@@ -259,18 +317,15 @@ async function saveAnswer(poll, body, user, now = new Date()) {
     }
 }
 
-// The organizer (or an admin) may change these, any of them (the others stay as they are); the days and times
-// stay, so the answers stay valid
+// Changes the poll for its organizer or an admin (see toPollChanges for what may change)
 async function update(poll, body, now = new Date()) {
-    const has = key => Boolean(body) && Object.prototype.hasOwnProperty.call(body, key);
-    if (has('answersVisible') && typeof body.answersVisible !== 'boolean') throw new ValidationError('Hibás láthatóság!');
+    const values = toPollChanges(poll, body, now);
     const rows = await database.query(
-        `UPDATE polls SET title = $2, description = $3, "answersVisible" = $4, deadline = $5 WHERE id = $1 RETURNING ${COLUMNS}`,
-        [poll.id,
-            encrypt(has('title') ? toPollTitle(body.title) : poll.title),
-            encrypt(has('description') ? toDescription(body.description) : poll.description),
-            has('answersVisible') ? body.answersVisible : poll.answersVisible,
-            has('deadline') ? toDeadline(body.deadline, now) : poll.deadline]);
+        `UPDATE polls SET title = $2, description = $3, "answersVisible" = $4, deadline = $5, dates = $6, "weekDays" = $7,
+            "dayStart" = $8, "dayEnd" = $9, "timeZone" = $10
+        WHERE id = $1 RETURNING ${COLUMNS}`,
+        [poll.id, encrypt(values.title), encrypt(values.description), values.answersVisible, values.deadline, values.dates,
+            values.weekDays, values.dayStart, values.dayEnd, values.timeZone]);
     return toPoll(rows[0]);
 }
 
@@ -307,5 +362,5 @@ async function listAll(now = new Date()) {
 
 module.exports = {
     create, getByKey, canManage, view, answerByKey, saveAnswer, update, close, remove, listByOrganizer, listAll,
-    toPollValues, toAnswerValues, toNameKey,
+    toPollValues, toPollChanges, toAnswerValues, toNameKey,
 };

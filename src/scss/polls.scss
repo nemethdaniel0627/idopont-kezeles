@@ -197,6 +197,12 @@ $available-hover: #cde7f6;
 .poll-create {
     &_week-days {
         flex-wrap: wrap;
+
+        // The days the poll already has, while editing it
+        .Mui-selected.Mui-disabled {
+            background: $available-pale;
+            color: var(--calendar-dark);
+        }
     }
 
     &_count {
@@ -261,6 +267,13 @@ $available-hover: #cde7f6;
         &:disabled {
             color: #bbb;
             cursor: default;
+        }
+
+        // A day the poll already has, while editing it: paler than the new ones, and not clickable
+        &.locked {
+            background: $available-pale;
+            color: var(--calendar-dark);
+            font-weight: bold;
         }
     }
 }
