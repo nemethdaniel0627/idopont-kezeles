@@ -11,8 +11,7 @@ import { HuLocalizationProvider, pickerTexts } from "../components/HuPickers";
 import { appTheme } from "../components/AuthPage";
 import { dayStatus, DAY_STATUS_TEXT } from "../modules/bookingRules";
 import { rulesParts } from "../modules/reservationText";
-
-const SHORT_MONTHS = ["jan.", "febr.", "márc.", "ápr.", "máj.", "jún.", "júl.", "aug.", "szept.", "okt.", "nov.", "dec."];
+import { SHORT_MONTHS } from "../modules/pollSlots";
 
 // The Monday of the date's week
 function mondayOf(date) {

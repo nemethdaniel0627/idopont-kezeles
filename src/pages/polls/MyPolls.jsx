@@ -33,7 +33,7 @@ export default function MyPolls() {
 
     return (
         <AdminPage title="Egyeztetéseim"
-            actions={can.createPolls ? <Button variant="outlined" color="inherit" startIcon={<AddIcon />} component={Link} to="/egyeztetesek/uj">Új egyeztetés</Button> : null}>
+            actions={can.createPolls ? <Button variant="contained" color="primary" startIcon={<AddIcon />} component={Link} to="/egyeztetesek/uj">Új egyeztetés</Button> : null}>
             {can.createPolls
                 ? <p className="admin-page_intro">
                     Hozz létre egy egyeztetést, küldd el a linkjét, és a válaszokból kiderül, mikor ér rá mindenki.
