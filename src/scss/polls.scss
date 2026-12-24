@@ -114,6 +114,7 @@ $available-hover: #cde7f6;
 }
 
 .poll-grid {
+    position: relative;
     display: grid;
     // The times, the days, and the times again
     grid-template-columns: 5.6rem repeat(var(--poll-days), minmax(6.4rem, 1fr)) 5.6rem;
@@ -142,6 +143,23 @@ $available-hover: #cde7f6;
             padding: 0 0 0 0.8rem;
             text-align: left;
         }
+
+        // At a thick line
+        &.lined {
+            color: var(--calendar-dark);
+            font-weight: bold;
+        }
+    }
+
+    // A thick line over the top edge of its row, across all the days; out of the flow, so it moves no cell
+    &_line {
+        position: absolute;
+        top: -0.1rem;
+        left: 0;
+        right: 0;
+        height: 0.3rem;
+        background: var(--calendar-dark);
+        pointer-events: none;
     }
 
     &_corner.right,
