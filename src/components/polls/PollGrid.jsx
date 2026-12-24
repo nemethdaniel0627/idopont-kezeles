@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { WHOLE_DAY, dayHeader, slotId, timeRange, toMinutes, toTime } from "../../modules/pollSlots";
 
 // The availability grid: the poll's days as columns, its slots as rows (a single row when whole days are marked).
+// The times are on both sides, so they are close to every day on a wide screen; phones show only the left one.
 // - editing: the slots in `selected` (a Set) are marked. With a mouse, dragging marks or clears the rectangle
 //   between the first slot and the one under the pointer (as the first one turned), so no slot is missed
 //   however fast the mouse moves; on a touch screen each tap toggles a slot. A day's header fills or clears
@@ -97,9 +98,11 @@ export default function PollGrid({ days, times, slotMinutes, editing, selected, 
         return { backgroundColor: `rgba(57, 162, 219, ${0.15 + 0.85 * (count / total)})` };
     };
 
+    const endTime = times.length !== 0 ? toTime(toMinutes(times[times.length - 1]) + slotMinutes) : "";
+
     return (
         <div className={`poll-grid${editing ? " poll-grid_editing" : ""}${wholeDay ? " poll-grid_whole-day" : ""}`} role="grid"
-            style={{ gridTemplateColumns: `5.6rem repeat(${days.length}, minmax(6.4rem, 1fr))` }}>
+            style={{ "--poll-days": days.length }}>
             <div className="poll-grid_corner" role="columnheader" />
             {days.map(day => {
                 const header = dayHeader(day);
@@ -111,6 +114,8 @@ export default function PollGrid({ days, times, slotMinutes, editing, selected, 
                     </button>
                 );
             })}
+            {/* The times on the right repeat the ones on the left, so screen readers skip them */}
+            {!wholeDay ? <div className="poll-grid_corner right" aria-hidden="true" /> : <></>}
             {times.map((time, timeIndex) => (
                 <React.Fragment key={time}>
                     <div className="poll-grid_time" role="rowheader">{wholeDay ? "Egész nap" : time}</div>
@@ -123,7 +128,7 @@ export default function PollGrid({ days, times, slotMinutes, editing, selected, 
                             <div key={slot} role="gridcell" tabIndex={0} data-slot={slot}
                                 aria-label={editing ? label : ownSlots ? `${label}: ${isSelected ? "ráérsz" : "nem jelölted be"}` : `${label}: ${counts[slot] || 0}/${total}`}
                                 aria-selected={editing ? isSelected : slot === focusedSlot}
-                                className={`poll-grid_cell${isSelected ? " marked" : ""}${!editing && slot === focusedSlot ? " focused" : ""}`}
+                                className={`poll-grid_cell${isSelected ? " marked" : ""}${dayIndex === days.length - 1 ? " last" : ""}${!editing && slot === focusedSlot ? " focused" : ""}`}
                                 style={cellStyle(slot)}
                                 onPointerDown={event => pointerDown(event, slot, dayIndex, timeIndex)}
                                 onPointerEnter={() => pointerEnter(dayIndex, timeIndex)}
@@ -131,13 +136,15 @@ export default function PollGrid({ days, times, slotMinutes, editing, selected, 
                                 onKeyDown={event => keyDown(event, slot)} />
                         );
                     })}
+                    {!wholeDay ? <div className="poll-grid_time right" aria-hidden="true">{time}</div> : <></>}
                 </React.Fragment>
             ))}
             {/* The end of the last slot, so the window's closing time can be read too */}
             {times.length !== 0 && !wholeDay
                 ? <>
-                    <div className="poll-grid_time poll-grid_end-time">{toTime(toMinutes(times[times.length - 1]) + slotMinutes)}</div>
+                    <div className="poll-grid_time poll-grid_end-time">{endTime}</div>
                     {days.map(day => <div key={`end_${day}`} className="poll-grid_end" />)}
+                    <div className="poll-grid_time poll-grid_end-time right" aria-hidden="true">{endTime}</div>
                 </>
                 : <></>}
         </div>

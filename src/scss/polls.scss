@@ -115,6 +115,8 @@ $available-hover: #cde7f6;
 
 .poll-grid {
     display: grid;
+    // The times, the days, and the times again
+    grid-template-columns: 5.6rem repeat(var(--poll-days), minmax(6.4rem, 1fr)) 5.6rem;
     width: max-content;
     min-width: 100%;
     user-select: none;
@@ -135,6 +137,19 @@ $available-hover: #cde7f6;
         color: #555;
         // The time is at the top edge of its slot
         transform: translateY(-0.7em);
+
+        &.right {
+            padding: 0 0 0 0.8rem;
+            text-align: left;
+        }
+    }
+
+    &_corner.right,
+    &_time.right {
+        left: auto;
+        right: 0;
+        // Covers the hair-thin gap at the edge where the days scrolling under it would show through
+        box-shadow: 0.2rem 0 0 #fff;
     }
 
     &_day {
@@ -171,6 +186,10 @@ $available-hover: #cde7f6;
         border-left: 1px solid #d8dee9;
         border-top: 1px solid #d8dee9;
         cursor: pointer;
+
+        &.last {
+            border-right: 1px solid #d8dee9;
+        }
 
         &:focus-visible {
             outline: 2px solid var(--calendar-dark);
@@ -420,6 +439,8 @@ $available-hover: #cde7f6;
 
 // Whole days are marked: one taller row, its label in the middle
 .poll-grid_whole-day {
+    grid-template-columns: 5.6rem repeat(var(--poll-days), minmax(6.4rem, 1fr));
+
     .poll-grid_cell {
         height: 5.2rem;
         border-bottom: 1px solid #d8dee9;
@@ -517,6 +538,16 @@ $available-hover: #cde7f6;
 }
 
 @media only screen and (max-width: 600px) {
+    // The times on the left stay in view while scrolling sideways; a second column would only take room from the days
+    .poll-grid {
+        grid-template-columns: 5.6rem repeat(var(--poll-days), minmax(6.4rem, 1fr));
+    }
+
+    .poll-grid_corner.right,
+    .poll-grid_time.right {
+        display: none;
+    }
+
     // The step's buttons stay in view at the bottom
     .poll-create .admin-section_actions {
         position: sticky;
