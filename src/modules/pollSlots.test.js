@@ -8,10 +8,22 @@ it("labels dates with their Hungarian week day, and week days as they are", () =
 });
 
 it("describes a poll's days and durations", () => {
-    expect(describeDays({ mode: "dates", dates: ["2026-11-05", "2026-11-03"] })).toBe("11. 03., 11. 05.");
+    expect(describeDays({ mode: "dates", dates: ["2026-12-12", "2026-12-04"] })).toBe("dec.\u00a004\u00a0(P), dec.\u00a012\u00a0(Szo)");
     expect(describeDays({ mode: "weekdays", weekDays: ["péntek", "hétfő"] })).toBe("hétfő, péntek");
     expect(durationText(30)).toBe("30 perc");
     expect(durationText(90)).toBe("1,5 óra");
+});
+
+it("writes at least three days in a row as a range", () => {
+    // The spaces inside a date are non-breaking
+    const text = dates => describeDays({ mode: "dates", dates }).replace(/\u00a0/g, " ");
+    expect(text(["2026-12-30", "2026-12-31"])).toBe("dec. 30 (Sze), dec. 31 (Cs)");
+    expect(text(["2026-12-31", "2027-01-01", "2026-12-30"])).toBe("dec. 30 (Sze) – jan. 01 (P)");
+    expect(text(["2026-12-25", "2026-12-28", "2026-12-29", "2026-12-30", "2027-01-04"]))
+        .toBe("dec. 25 (P), dec. 28 (H) – dec. 30 (Sze), jan. 04 (H)");
+    // Over the clock changes too
+    expect(text(["2026-10-24", "2026-10-25", "2026-10-26"])).toBe("okt. 24 (Szo) – okt. 26 (H)");
+    expect(text(["2027-03-27", "2027-03-28", "2027-03-29"])).toBe("márc. 27 (Szo) – márc. 29 (H)");
 });
 
 it("lists the times of a day up to midnight", () => {

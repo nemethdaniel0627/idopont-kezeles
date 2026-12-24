@@ -3,6 +3,7 @@
 
 export const WEEK_DAYS = ["hétfő", "kedd", "szerda", "csütörtök", "péntek", "szombat", "vasárnap"];
 const SHORT_DAYS = ["H", "K", "Sze", "Cs", "P", "Szo", "V"];
+export const SHORT_MONTHS = ["jan.", "febr.", "márc.", "ápr.", "máj.", "jún.", "júl.", "aug.", "szept.", "okt.", "nov.", "dec."];
 
 const pad = number => String(number).padStart(2, "0");
 export const toMinutes = time => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
@@ -39,10 +40,30 @@ export function dayHeader(day) {
 // "kedd, 11. 03. 09:00–11:00"
 export const rangeText = range => `${dayLabel(range.day)} ${range.from}–${range.to}`;
 
-// The poll's days in a short line: "11. 03., 11. 04., 11. 06." or "hétfő, szerda"
+// "2026-12-11" -> "dec. 11 (P)", with non-breaking spaces, so a line never breaks inside a date
+function shortDate(day) {
+    const date = parseDay(day);
+    return `${SHORT_MONTHS[date.getMonth()]}\u00a0${pad(date.getDate())}\u00a0(${SHORT_DAYS[weekDayIndex(date)]})`;
+}
+
+function nextDay(day) {
+    const date = parseDay(day);
+    return formatDay(new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1));
+}
+
+// The poll's days in a short line: "dec. 04 (P), dec. 11 (P) – dec. 13 (V)" or "hétfő, szerda".
+// At least three dates in a row are written as a range.
 export function describeDays(poll) {
     if (poll.mode === "weekdays") return WEEK_DAYS.filter(day => poll.weekDays.includes(day)).join(", ");
-    return [...poll.dates].sort().map(day => dayHeader(day).bottom).join(", ");
+    const runs = [];
+    [...poll.dates].sort().forEach(day => {
+        const run = runs[runs.length - 1];
+        if (run && nextDay(run[run.length - 1]) === day) run.push(day);
+        else runs.push([day]);
+    });
+    return runs.map(run => run.length >= 3
+        ? `${shortDate(run[0])} – ${shortDate(run[run.length - 1])}`
+        : run.map(shortDate).join(", ")).join(", ");
 }
 
 // "30 perc", "1 óra", "1,5 óra"
