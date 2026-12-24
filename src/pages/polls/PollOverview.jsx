@@ -5,7 +5,7 @@ import { Alert, Button, Chip } from "@mui/material";
 import EventAvailableIcon from '@mui/icons-material/EventAvailable';
 import AdminPage from "../../components/AdminPage";
 import { errorMessage } from "../../modules/api";
-import { dayLabel, durationText } from "../../modules/pollSlots";
+import { WHOLE_DAY, dayLabel, durationText, timeRange } from "../../modules/pollSlots";
 
 // The common times grouped by day: [{ day, ranges: [{ from, to }] }]
 function byDay(common) {
@@ -68,7 +68,7 @@ export default function PollOverview() {
                                             <li key={group.day}>
                                                 <strong>{dayLabel(group.day)}</strong>
                                                 <span className="poll-overview_ranges">
-                                                    {group.ranges.map(range => <Chip key={range.from} label={`${range.from}–${range.to}`} />)}
+                                                    {group.ranges.map(range => <Chip key={range.from} label={timeRange(range.from, range.to)} />)}
                                                 </span>
                                             </li>
                                         )}
@@ -83,7 +83,7 @@ export default function PollOverview() {
                                     {answers.map(answer =>
                                         <li key={answer.id}>
                                             <strong>{answer.name}</strong>
-                                            <span>{answer.slots.length} idősáv</span>
+                                            <span>{answer.slots.length} {poll.slotMinutes === WHOLE_DAY ? "nap" : "idősáv"}</span>
                                             {data.canManage && (answer.contactEmail || answer.contactPhone)
                                                 ? <span className="poll-overview_contact">
                                                     {[answer.contactEmail, answer.contactPhone].filter(Boolean).join(" · ")}

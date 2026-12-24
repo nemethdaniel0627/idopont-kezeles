@@ -8,7 +8,7 @@ import DayPicker from "../../components/polls/DayPicker";
 import PollSettings from "../../components/polls/PollSettings";
 import { errorMessage } from "../../modules/api";
 import { addedDays, addsSlots, pollChanges, removedDays, toEditForm } from "../../modules/pollChanges";
-import { WEEK_DAYS, durationText, formatDay, timeOptions, toMinutes } from "../../modules/pollSlots";
+import { WEEK_DAYS, WHOLE_DAY, durationText, formatDay, timeOptions, toMinutes } from "../../modules/pollSlots";
 
 // Editing an existing poll, for its organizer and the admins. The days and the daily window can only grow, and the
 // slot and meeting lengths stay, so the answers given so far stay valid. Only days that have passed can be taken out.
@@ -106,21 +106,25 @@ export default function PollEdit() {
                     </Alert>
                     : <></>}
 
-                <h3>Milyen időközben találkoznátok?</h3>
-                <div className="admin-section_row">
-                    <TextField select label="Ettől" value={form.dayStart} onChange={event => set("dayStart", event.target.value)}
-                        helperText="Korábbra tehető.">
-                        {timeOptions(step, toMinutes(poll.dayStart) % step, toMinutes(poll.dayStart)).map(time => <MenuItem key={time} value={time}>{time}</MenuItem>)}
-                    </TextField>
-                    <TextField select label="Eddig" value={form.dayEnd} onChange={event => set("dayEnd", event.target.value)}
-                        helperText="Későbbre tehető.">
-                        {timeOptions(step, toMinutes(poll.dayEnd)).map(time => <MenuItem key={time} value={time}>{time}</MenuItem>)}
-                    </TextField>
-                </div>
-                <p className="admin-section_hint poll-create_field-hint">
-                    Az idősávok hossza ({durationText(step)}){poll.meetingMinutes ? ` és a megbeszélés hossza (${durationText(poll.meetingMinutes)})` : " és a megbeszélés hossza"} utólag
-                    nem módosítható.
-                </p>
+                {step === WHOLE_DAY
+                    ? <p className="admin-section_hint poll-create_field-hint">A válaszolók egész napokat jelölnek be; ez utólag nem módosítható.</p>
+                    : <>
+                        <h3>Milyen időközben találkoznátok?</h3>
+                        <div className="admin-section_row">
+                            <TextField select label="Ettől" value={form.dayStart} onChange={event => set("dayStart", event.target.value)}
+                                helperText="Korábbra tehető.">
+                                {timeOptions(step, toMinutes(poll.dayStart) % step, toMinutes(poll.dayStart)).map(time => <MenuItem key={time} value={time}>{time}</MenuItem>)}
+                            </TextField>
+                            <TextField select label="Eddig" value={form.dayEnd} onChange={event => set("dayEnd", event.target.value)}
+                                helperText="Későbbre tehető.">
+                                {timeOptions(step, toMinutes(poll.dayEnd)).map(time => <MenuItem key={time} value={time}>{time}</MenuItem>)}
+                            </TextField>
+                        </div>
+                        <p className="admin-section_hint poll-create_field-hint">
+                            Az idősávok hossza ({durationText(step)}){poll.meetingMinutes ? ` és a megbeszélés hossza (${durationText(poll.meetingMinutes)})` : " és a megbeszélés hossza"} utólag
+                            nem módosítható.
+                        </p>
+                    </>}
                 {answerCount > 0 && addsSlots(poll, form)
                     ? <Alert severity="info">
                         Már {answerCount} válasz érkezett, de az új időpontokat még senki sem jelölte be. Ezek csak akkor lehetnek közös

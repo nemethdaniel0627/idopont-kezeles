@@ -127,6 +127,20 @@ test("a poll's days and daily window can grow", () => {
     assert.throws(() => toPollChanges(weekly, { weekDays: ["hétfő"] }, now), /nem vehetők ki/);
 });
 
+test("a whole-day poll has one slot a day, and no window or meeting length of its own", () => {
+    const values = toPollValues({ ...body, slotMinutes: 1440, dayStart: "09:00", dayEnd: "17:00", meetingMinutes: 60 }, now);
+    assert.equal(values.dayStart, "00:00");
+    assert.equal(values.dayEnd, "24:00");
+    assert.equal(values.meetingMinutes, null);
+    assert.deepEqual(slotsOf(values), ["2026-11-03 00:00", "2026-11-05 00:00"]);
+    const results = computeResults(values, [answer(["2026-11-03 00:00", "2026-11-05 00:00"]), answer(["2026-11-05 00:00"])]);
+    assert.deepEqual(results.common, [{ day: "2026-11-05", from: "00:00", to: "24:00" }]);
+    // Days can be added later, the window stays the whole day
+    const stored = { ...values, timeZone: "Europe/Budapest" };
+    assert.deepEqual(toPollChanges(stored, { dates: [...values.dates, "2026-11-06"] }, now).dates, ["2026-11-03", "2026-11-05", "2026-11-06"]);
+    assert.throws(() => toPollChanges(stored, { dayStart: "08:00" }, now), /csak bővíthető/);
+});
+
 test("days that have passed can be taken out, the ones ahead can not", () => {
     assert.deepEqual(toPollChanges(stored, { dates: ["2026-11-03"] }, now).dates, ["2026-11-03"]);
     assert.deepEqual(toPollChanges(stored, { dates: ["2026-11-03", "2026-11-05"] }, now).dates, ["2026-11-03", "2026-11-05"]);

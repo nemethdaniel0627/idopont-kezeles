@@ -10,6 +10,12 @@ export const toMinutes = time => Number(time.slice(0, 2)) * 60 + Number(time.sli
 export const toTime = minutes => `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
 export const slotId = (day, time) => `${day} ${time}`;
 
+// The slot length of the polls where whole days are marked: one slot a day, from 00:00 to 24:00
+export const WHOLE_DAY = 24 * 60;
+
+// "09:00–11:00", or "egész nap" from midnight to midnight
+export const timeRange = (from, to) => (from === "00:00" && to === "24:00" ? "egész nap" : `${from}–${to}`);
+
 const isDate = day => /^\d{4}-\d{2}-\d{2}$/.test(day);
 
 // "2026-11-03" -> the local Date of that day
@@ -37,8 +43,8 @@ export function dayHeader(day) {
     return { top: SHORT_DAYS[weekDayIndex(date)], bottom: `${pad(date.getMonth() + 1)}. ${pad(date.getDate())}.` };
 }
 
-// "kedd, 11. 03. 09:00–11:00"
-export const rangeText = range => `${dayLabel(range.day)} ${range.from}–${range.to}`;
+// "kedd, 11. 03. 09:00–11:00" or "kedd, 11. 03. egész nap"
+export const rangeText = range => `${dayLabel(range.day)} ${timeRange(range.from, range.to)}`;
 
 // "2026-12-11" -> "dec. 11 (P)", with non-breaking spaces, so a line never breaks inside a date
 function shortDate(day) {

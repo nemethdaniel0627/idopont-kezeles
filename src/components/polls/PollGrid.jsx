@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
-import { dayHeader, slotId, toMinutes, toTime } from "../../modules/pollSlots";
+import { WHOLE_DAY, dayHeader, slotId, timeRange, toMinutes, toTime } from "../../modules/pollSlots";
 
-// The availability grid: the poll's days as columns, its slots as rows.
+// The availability grid: the poll's days as columns, its slots as rows (a single row when whole days are marked).
 // - editing: the slots in `selected` (a Set) are marked. With a mouse, dragging marks or clears the rectangle
 //   between the first slot and the one under the pointer (as the first one turned), so no slot is missed
 //   however fast the mouse moves; on a touch screen each tap toggles a slot. A day's header fills or clears
@@ -10,6 +10,7 @@ import { dayHeader, slotId, toMinutes, toTime } from "../../modules/pollSlots";
 //   clicking one shows who is available in `onSlotFocus`. When the answers are hidden from the viewer,
 //   `ownSlots` (a Set) marks only the viewer's own answer instead.
 export default function PollGrid({ days, times, slotMinutes, editing, selected, setSelected, counts, total, ownSlots, focusedSlot, onSlotFocus }) {
+    const wholeDay = slotMinutes === WHOLE_DAY;
     // While dragging: { day, time } indexes of the first slot, the value it got, and the selection before the drag
     const [drag, setDrag] = useState(null);
     const lastPointer = useRef("mouse");
@@ -97,7 +98,7 @@ export default function PollGrid({ days, times, slotMinutes, editing, selected, 
     };
 
     return (
-        <div className={`poll-grid${editing ? " poll-grid_editing" : ""}`} role="grid"
+        <div className={`poll-grid${editing ? " poll-grid_editing" : ""}${wholeDay ? " poll-grid_whole-day" : ""}`} role="grid"
             style={{ gridTemplateColumns: `5.6rem repeat(${days.length}, minmax(6.4rem, 1fr))` }}>
             <div className="poll-grid_corner" role="columnheader" />
             {days.map(day => {
@@ -112,12 +113,12 @@ export default function PollGrid({ days, times, slotMinutes, editing, selected, 
             })}
             {times.map((time, timeIndex) => (
                 <React.Fragment key={time}>
-                    <div className="poll-grid_time" role="rowheader">{time}</div>
+                    <div className="poll-grid_time" role="rowheader">{wholeDay ? "Egész nap" : time}</div>
                     {days.map((day, dayIndex) => {
                         const slot = slotId(day, time);
                         const isSelected = editing ? selected.has(slot) : Boolean(ownSlots && ownSlots.has(slot));
                         const end = toTime(toMinutes(time) + slotMinutes);
-                        const label = `${day} ${time}–${end}`;
+                        const label = `${day} ${timeRange(time, end)}`;
                         return (
                             <div key={slot} role="gridcell" tabIndex={0} data-slot={slot}
                                 aria-label={editing ? label : ownSlots ? `${label}: ${isSelected ? "ráérsz" : "nem jelölted be"}` : `${label}: ${counts[slot] || 0}/${total}`}
@@ -133,7 +134,7 @@ export default function PollGrid({ days, times, slotMinutes, editing, selected, 
                 </React.Fragment>
             ))}
             {/* The end of the last slot, so the window's closing time can be read too */}
-            {times.length !== 0
+            {times.length !== 0 && !wholeDay
                 ? <>
                     <div className="poll-grid_time poll-grid_end-time">{toTime(toMinutes(times[times.length - 1]) + slotMinutes)}</div>
                     {days.map(day => <div key={`end_${day}`} className="poll-grid_end" />)}

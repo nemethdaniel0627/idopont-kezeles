@@ -11,7 +11,9 @@ const toPoll = row => (row ? decryptRow(row, ENCRYPTED_COLUMNS.polls) : null);
 const toAnswer = row => (row ? decryptRow(row, ENCRYPTED_COLUMNS.pollAnswers) : null);
 
 const MAX_DATES = 31;
-const SLOT_SIZES = [15, 30, 60];
+// Whole days are marked: one slot a day, from 00:00 to 24:00
+const WHOLE_DAY = 24 * 60;
+const SLOT_SIZES = [15, 30, 60, WHOLE_DAY];
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const START_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 // The window may end at midnight
@@ -87,17 +89,20 @@ function toPollValues(body, now = new Date()) {
     }
 
     const slotMinutes = Number(body.slotMinutes);
-    if (!SLOT_SIZES.includes(slotMinutes)) throw new ValidationError('Az idősáv 15, 30 vagy 60 perces lehet!');
-    if (typeof body.dayStart !== 'string' || !START_PATTERN.test(body.dayStart)
-        || typeof body.dayEnd !== 'string' || !END_PATTERN.test(body.dayEnd)) {
+    if (!SLOT_SIZES.includes(slotMinutes)) throw new ValidationError('Az idősáv 15, 30 vagy 60 perces, vagy egész napos lehet!');
+    // A window or a meeting length means nothing for whole days, so they are not taken from the request
+    const wholeDay = slotMinutes === WHOLE_DAY;
+    const dayStart = wholeDay ? '00:00' : body.dayStart;
+    const dayEnd = wholeDay ? '24:00' : body.dayEnd;
+    if (typeof dayStart !== 'string' || !START_PATTERN.test(dayStart) || typeof dayEnd !== 'string' || !END_PATTERN.test(dayEnd)) {
         throw new ValidationError('Hibás napi időablak!');
     }
-    const windowMinutes = toMinutes(body.dayEnd) - toMinutes(body.dayStart);
+    const windowMinutes = toMinutes(dayEnd) - toMinutes(dayStart);
     if (windowMinutes <= 0) throw new ValidationError('A napi időablak kezdete a vége előtt legyen!');
     if (windowMinutes % slotMinutes !== 0) throw new ValidationError(`A napi időablak hossza legyen ${slotMinutes} perc többszöröse!`);
 
     let meetingMinutes = null;
-    if (!isEmpty(body.meetingMinutes)) {
+    if (!wholeDay && !isEmpty(body.meetingMinutes)) {
         meetingMinutes = Number(body.meetingMinutes);
         if (!Number.isInteger(meetingMinutes) || meetingMinutes < slotMinutes || meetingMinutes % slotMinutes !== 0) {
             throw new ValidationError(`A megbeszélés hossza legyen ${slotMinutes} perc többszöröse!`);
@@ -108,10 +113,7 @@ function toPollValues(body, now = new Date()) {
     return {
         title: toPollTitle(body.title),
         description: toDescription(body.description),
-        mode, dates, weekDays,
-        dayStart: body.dayStart,
-        dayEnd: body.dayEnd,
-        slotMinutes, meetingMinutes,
+        mode, dates, weekDays, dayStart, dayEnd, slotMinutes, meetingMinutes,
         deadline: toDeadline(body.deadline, now),
         timeZone,
         answersVisible: body.answersVisible !== false,

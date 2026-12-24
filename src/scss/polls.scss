@@ -418,6 +418,21 @@ $available-hover: #cde7f6;
     height: 1.6rem;
 }
 
+// Whole days are marked: one taller row, its label in the middle
+.poll-grid_whole-day {
+    .poll-grid_cell {
+        height: 5.2rem;
+        border-bottom: 1px solid #d8dee9;
+    }
+
+    .poll-grid_time {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        transform: none;
+    }
+}
+
 .poll-grid_end {
     height: 1.6rem;
     border-top: 1px solid #d8dee9;

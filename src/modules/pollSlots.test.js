@@ -5,6 +5,7 @@ it("labels dates with their Hungarian week day, and week days as they are", () =
     expect(dayLabel("csütörtök")).toBe("csütörtök");
     expect(dayHeader("2026-11-08")).toEqual({ top: "V", bottom: "11. 08." });
     expect(rangeText({ day: "2026-11-03", from: "09:00", to: "11:30" })).toBe("kedd, 11. 03. 09:00–11:30");
+    expect(rangeText({ day: "2026-11-03", from: "00:00", to: "24:00" })).toBe("kedd, 11. 03. egész nap");
 });
 
 it("describes a poll's days and durations", () => {
