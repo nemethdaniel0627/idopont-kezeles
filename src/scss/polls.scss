@@ -269,11 +269,23 @@ $available-hover: #cde7f6;
             cursor: default;
         }
 
-        // A day the poll already has, while editing it: paler than the new ones, and not clickable
-        &.locked {
+        // A day the poll already has, while editing it: paler than the new ones. The ones that have passed are
+        // clickable (outlined), and crossed out once taken out.
+        &.stored {
             background: $available-pale;
             color: var(--calendar-dark);
             font-weight: bold;
+
+            &:not(:disabled) {
+                border-color: $available;
+            }
+
+            &:not(.marked) {
+                background: none;
+                border-style: dashed;
+                color: #666;
+                text-decoration: line-through;
+            }
         }
     }
 }

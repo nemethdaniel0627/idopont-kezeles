@@ -13,7 +13,7 @@ with others (lettucemeet-like polls).
   - respondents mark when they are available on a grid;
   - the common times are calculated;
   - answers can be hidden from the respondents;
-  - the organizer can edit the poll later: texts, settings, more days and a wider time window (the answers stay).
+  - the organizer can edit the poll later: texts, settings, more days and a wider time window (the answers stay), and days that have passed can be taken out.
 - **Accounts:** registration, login, password reset, profile, "Foglalásaim" (my bookings), "Egyeztetéseim" (my polls).
 - **Admin:**
   - resources and their rules, all bookings and polls;

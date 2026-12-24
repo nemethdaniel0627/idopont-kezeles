@@ -119,10 +119,11 @@ function toPollValues(body, now = new Date()) {
 }
 
 const DAYS_ONLY_ADDED = 'A meglévő napok nem vehetők ki, csak újak adhatók hozzá!';
+const ONLY_PAST_REMOVED = 'A meglévő napok közül csak az elmúltak vehetők ki!';
 
 // Checks the changes of an existing poll ({ field: value }, any of them) and returns the values to store; a field
 // that is not sent stays as it is. The days and the daily window can only grow and the slots stay the same, so
-// every answer given so far stays valid.
+// every answer given so far stays valid; only days that have passed can be taken out (update() clears their answers).
 function toPollChanges(poll, body, now = new Date()) {
     const has = key => Boolean(body) && Object.prototype.hasOwnProperty.call(body, key);
     const same = (a, b) => (isEmpty(a) && isEmpty(b)) || String(a) === String(b);
@@ -140,10 +141,11 @@ function toPollChanges(poll, body, now = new Date()) {
     if (poll.mode === 'dates' && has('dates')) {
         if (!Array.isArray(body.dates) || !body.dates.every(isDate)) throw new ValidationError('Hibás dátum!');
         dates = [...new Set(body.dates)].sort();
-        if (poll.dates.some(day => !dates.includes(day))) throw new ValidationError(DAYS_ONLY_ADDED);
-        if (dates.length > MAX_DATES) throw new ValidationError(`Legfeljebb ${MAX_DATES} nap választható!`);
+        if (dates.length === 0) throw new ValidationError('Válassz legalább egy napot!');
         // The poll's own days may have passed since
         const today = todayIn(timeZone, now);
+        if (poll.dates.some(day => day >= today && !dates.includes(day))) throw new ValidationError(ONLY_PAST_REMOVED);
+        if (dates.length > MAX_DATES) throw new ValidationError(`Legfeljebb ${MAX_DATES} nap választható!`);
         if (dates.some(day => day < today && !poll.dates.includes(day))) throw new ValidationError('Múltbeli nap nem választható!');
     }
     if (poll.mode === 'weekdays' && has('weekDays')) {
@@ -317,16 +319,27 @@ async function saveAnswer(poll, body, user, now = new Date()) {
     }
 }
 
-// Changes the poll for its organizer or an admin (see toPollChanges for what may change)
+// Changes the poll for its organizer or an admin (see toPollChanges for what may change). The slots of the days
+// taken out are cleared from the answers too: an answer may only have the poll's own slots.
 async function update(poll, body, now = new Date()) {
     const values = toPollChanges(poll, body, now);
-    const rows = await database.query(
-        `UPDATE polls SET title = $2, description = $3, "answersVisible" = $4, deadline = $5, dates = $6, "weekDays" = $7,
-            "dayStart" = $8, "dayEnd" = $9, "timeZone" = $10
-        WHERE id = $1 RETURNING ${COLUMNS}`,
-        [poll.id, encrypt(values.title), encrypt(values.description), values.answersVisible, values.deadline, values.dates,
-            values.weekDays, values.dayStart, values.dayEnd, values.timeZone]);
-    return toPoll(rows[0]);
+    const removedDays = poll.mode === 'dates' ? poll.dates.filter(day => !values.dates.includes(day)) : [];
+    return database.transaction(async client => {
+        const { rows } = await client.query(
+            `UPDATE polls SET title = $2, description = $3, "answersVisible" = $4, deadline = $5, dates = $6, "weekDays" = $7,
+                "dayStart" = $8, "dayEnd" = $9, "timeZone" = $10
+            WHERE id = $1 RETURNING ${COLUMNS}`,
+            [poll.id, encrypt(values.title), encrypt(values.description), values.answersVisible, values.deadline, values.dates,
+                values.weekDays, values.dayStart, values.dayEnd, values.timeZone]);
+        if (removedDays.length > 0) {
+            await client.query(
+                `UPDATE "pollAnswers" SET slots = ARRAY(
+                    SELECT slot FROM unnest(slots) WITH ORDINALITY AS s(slot, position)
+                    WHERE split_part(slot, ' ', 1) <> ALL($2::text[]) ORDER BY position)
+                WHERE "pollId" = $1`, [poll.id, removedDays]);
+        }
+        return toPoll(rows[0]);
+    });
 }
 
 async function close(poll) {

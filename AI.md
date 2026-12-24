@@ -71,7 +71,7 @@ Every response is `{ result }` or `{ error }`, where `error` is a Hungarian mess
 | Booking rules (closed day, hours, length, days ahead) | `server/booking.js` | `src/modules/bookingRules.js` |
 | Who may book or create polls | `server/settings.js` `permissions()` | `src/modules/permissions.js` |
 | Poll slots and their labels | `server/pollSlots.js` | `src/modules/pollSlots.js` |
-| What may change in an existing poll (days and window only grow; slot and meeting length, mode fixed) | `server/polls.js` `toPollChanges()` | `src/pages/polls/PollEdit.jsx`, `src/modules/pollChanges.js` |
+| What may change in an existing poll (days and window only grow, but past days can be taken out, with their answers; slot and meeting length, mode fixed) | `server/polls.js` `toPollChanges()` | `src/pages/polls/PollEdit.jsx`, `src/modules/pollChanges.js` |
 | Site setting defaults | `server/settings.js` `DEFAULTS` | `src/auth/SettingsContext.jsx` `DEFAULTS` |
 | Poll slot sizes (15/30/60) | `server/polls.js` `SLOT_SIZES` + the `CHECK` in `idopont.sql` | `src/pages/polls/PollCreate.jsx` buttons |
 

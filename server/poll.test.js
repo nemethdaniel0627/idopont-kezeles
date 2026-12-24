@@ -127,9 +127,19 @@ test("a poll's days and daily window can grow", () => {
     assert.throws(() => toPollChanges(weekly, { weekDays: ["hétfő"] }, now), /nem vehetők ki/);
 });
 
+test("days that have passed can be taken out, the ones ahead can not", () => {
+    assert.deepEqual(toPollChanges(stored, { dates: ["2026-11-03"] }, now).dates, ["2026-11-03"]);
+    assert.deepEqual(toPollChanges(stored, { dates: ["2026-11-03", "2026-11-05"] }, now).dates, ["2026-11-03", "2026-11-05"]);
+    assert.throws(() => toPollChanges(stored, { dates: ["2026-10-30"] }, now), /csak az elmúltak/);
+    // Today is not over yet
+    assert.throws(() => toPollChanges({ ...stored, dates: ["2026-11-01", "2026-11-03"] }, { dates: ["2026-11-03"] }, now), /csak az elmúltak/);
+    // At least one day stays
+    assert.throws(() => toPollChanges({ ...stored, dates: ["2026-10-30"] }, { dates: [] }, now), /legalább egy napot/);
+});
+
 test("a change that would break the answers is refused", () => {
     const refused = (changes, message) => assert.throws(() => toPollChanges(stored, changes, now), message);
-    refused({ dates: ["2026-11-03", "2026-11-05"] }, /nem vehetők ki/);
+    refused({ dates: ["2026-10-30", "2026-11-05"] }, /csak az elmúltak/);
     refused({ dates: [...stored.dates, "2026-10-31"] }, /Múltbeli nap/);
     refused({ dates: "2026-11-05" }, /Hibás dátum/);
     refused({ dayStart: "10:00" }, /csak bővíthető/);

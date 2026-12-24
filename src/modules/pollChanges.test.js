@@ -1,4 +1,4 @@
-import { addsSlots, pollChanges, toEditForm } from "./pollChanges";
+import { addedDays, addsSlots, pollChanges, removedDays, toEditForm } from "./pollChanges";
 
 const poll = {
     title: "Csapatépítő", description: "", mode: "dates", dates: ["2026-11-03", "2026-11-04"], weekDays: null,
@@ -26,7 +26,20 @@ test("the deadline can be moved or taken off", () => {
 });
 
 test("new days and a wider window add slots, the texts do not", () => {
-    expect(addsSlots({ dates: [] })).toBe(true);
-    expect(addsSlots({ dayStart: "08:00" })).toBe(true);
-    expect(addsSlots({ title: "Más", deadline: null })).toBe(false);
+    const form = toEditForm(poll);
+    expect(addsSlots(poll, { ...form, days: new Set([...poll.dates, "2026-11-05"]) })).toBe(true);
+    expect(addsSlots(poll, { ...form, dayStart: "08:00" })).toBe(true);
+    expect(addsSlots(poll, { ...form, title: "Más", hasDeadline: false })).toBe(false);
+});
+
+test("a day taken out is a change, also when another one is added in its place", () => {
+    const removed = { ...toEditForm(poll), days: new Set(["2026-11-04"]) };
+    expect(pollChanges(poll, removed)).toEqual({ dates: ["2026-11-04"] });
+    expect(removedDays(poll, removed)).toEqual(["2026-11-03"]);
+    expect(addsSlots(poll, removed)).toBe(false);
+
+    const swapped = { ...toEditForm(poll), days: new Set(["2026-11-04", "2026-11-05"]) };
+    expect(pollChanges(poll, swapped)).toEqual({ dates: ["2026-11-04", "2026-11-05"] });
+    expect(addedDays(poll, swapped)).toEqual(["2026-11-05"]);
+    expect(addsSlots(poll, swapped)).toBe(true);
 });

@@ -7,11 +7,11 @@ import PageLoader from "../../components/PageLoader";
 import DayPicker from "../../components/polls/DayPicker";
 import PollSettings from "../../components/polls/PollSettings";
 import { errorMessage } from "../../modules/api";
-import { addsSlots, pollChanges, toEditForm } from "../../modules/pollChanges";
-import { WEEK_DAYS, durationText, timeOptions, toMinutes } from "../../modules/pollSlots";
+import { addedDays, addsSlots, pollChanges, removedDays, toEditForm } from "../../modules/pollChanges";
+import { WEEK_DAYS, durationText, formatDay, timeOptions, toMinutes } from "../../modules/pollSlots";
 
 // Editing an existing poll, for its organizer and the admins. The days and the daily window can only grow, and the
-// slot and meeting lengths stay, so the answers given so far stay valid.
+// slot and meeting lengths stay, so the answers given so far stay valid. Only days that have passed can be taken out.
 export default function PollEdit() {
     const { key } = useParams();
     const navigate = useNavigate();
@@ -45,9 +45,11 @@ export default function PollEdit() {
     const storedDays = new Set(poll.mode === "dates" ? poll.dates : poll.weekDays);
     const step = poll.slotMinutes;
     const changes = pollChanges(poll, form);
-    const addedDays = form.days.size - storedDays.size;
+    const added = addedDays(poll, form).length;
+    const removed = removedDays(poll, form).length;
+    const hasPastDays = poll.mode === "dates" && poll.dates.some(day => day < formatDay(new Date()));
 
-    // Only the new days can be taken back; the stored ones are locked
+    // The new days can be taken back, and the stored ones that have passed; the calendar locks the others
     const toggleDay = day => setForm(previous => {
         const days = new Set(previous.days);
         if (days.has(day)) days.delete(day);
@@ -84,17 +86,25 @@ export default function PollEdit() {
                     inputProps={{ maxLength: 1000 }} />
 
                 <h3>Napok</h3>
-                <p className="admin-section_hint poll-create_field-hint">Új napokat adhatsz hozzá; a meglévők nem vehetők ki, hogy a válaszok megmaradjanak.</p>
+                <p className="admin-section_hint poll-create_field-hint">
+                    Új napokat adhatsz hozzá; a meglévők nem vehetők ki, hogy a válaszok megmaradjanak.
+                    {hasPastDays ? " Az elmúlt napok viszont igen: lapozz vissza hozzájuk, és kattints rájuk." : ""}
+                </p>
                 {poll.mode === "dates"
-                    ? <DayPicker selected={form.days} locked={storedDays} onToggle={toggleDay} />
+                    ? <DayPicker selected={form.days} stored={storedDays} onToggle={toggleDay} />
                     : <ToggleButtonGroup color="primary" value={[...form.days]} className="poll-create_week-days" aria-label="A hét napjai">
                         {WEEK_DAYS.map(day =>
                             <ToggleButton key={day} value={day} disabled={storedDays.has(day)} onClick={() => toggleDay(day)}>{day}</ToggleButton>
                         )}
                     </ToggleButtonGroup>}
                 <p className="admin-section_hint poll-create_count">
-                    {storedDays.size} meglévő nap{addedDays > 0 ? `, ${addedDays} új` : ""}
+                    {storedDays.size} meglévő nap{removed > 0 ? `, ebből ${removed} kivéve` : ""}{added > 0 ? `, ${added} új` : ""}
                 </p>
+                {removed > 0
+                    ? <Alert severity="warning">
+                        A kivett elmúlt napok mentés után nem tehetők vissza{answerCount > 0 ? ", és a rájuk adott válaszok is törlődnek" : ""}.
+                    </Alert>
+                    : <></>}
 
                 <h3>Milyen időközben találkoznátok?</h3>
                 <div className="admin-section_row">
@@ -111,7 +121,7 @@ export default function PollEdit() {
                     Az idősávok hossza ({durationText(step)}){poll.meetingMinutes ? ` és a megbeszélés hossza (${durationText(poll.meetingMinutes)})` : " és a megbeszélés hossza"} utólag
                     nem módosítható.
                 </p>
-                {answerCount > 0 && addsSlots(changes)
+                {answerCount > 0 && addsSlots(poll, form)
                     ? <Alert severity="info">
                         Már {answerCount} válasz érkezett, de az új időpontokat még senki sem jelölte be. Ezek csak akkor lehetnek közös
                         időpontok, ha az eddigi válaszolók kiegészítik a válaszukat: mentés után küldd el nekik újra a linket.
