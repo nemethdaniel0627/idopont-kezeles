@@ -22,7 +22,8 @@ const DEFAULT_TIME_ZONE = 'Europe/Budapest';
 
 const COLUMNS = `id, "publicKey", "organizerId", title, description, mode, dates, "weekDays",
     to_char("dayStart", 'HH24:MI') AS "dayStart", to_char("dayEnd", 'HH24:MI') AS "dayEnd", "slotMinutes",
-    "meetingMinutes", deadline, "timeZone", "answersVisible", "closedAt", "createdAt"`;
+    "meetingMinutes", deadline, "timeZone", "answersVisible", "emailRequired", "closedAt",
+    "createdAt"`;
 const ANSWER_COLUMNS = `id, name, "userId", "contactEmail", "contactPhone", slots, "createdAt", "updatedAt"`;
 
 const isEmpty = value => value === undefined || value === null || value === '';
@@ -117,6 +118,7 @@ function toPollValues(body, now = new Date()) {
         deadline: toDeadline(body.deadline, now),
         timeZone,
         answersVisible: body.answersVisible !== false,
+        emailRequired: body.emailRequired === true,
     };
 }
 
@@ -135,6 +137,7 @@ function toPollChanges(poll, body, now = new Date()) {
         throw new ValidationError('Az idősávok és a megbeszélés hossza utólag nem módosítható!');
     }
     if (has('answersVisible') && typeof body.answersVisible !== 'boolean') throw new ValidationError('Hibás láthatóság!');
+    if (has('emailRequired') && typeof body.emailRequired !== 'boolean') throw new ValidationError('Hibás e-mail beállítás!');
 
     const timeZone = has('timeZone') ? body.timeZone : poll.timeZone;
     if (typeof timeZone !== 'string' || !isValidTimeZone(timeZone)) throw new ValidationError('Hibás időzóna!');
@@ -177,6 +180,7 @@ function toPollChanges(poll, body, now = new Date()) {
         dates, weekDays, dayStart, dayEnd, timeZone,
         deadline: deadlineKept ? poll.deadline : toDeadline(body.deadline, now),
         answersVisible: has('answersVisible') ? body.answersVisible : poll.answersVisible,
+        emailRequired: has('emailRequired') ? body.emailRequired : poll.emailRequired,
     };
 }
 
@@ -186,6 +190,8 @@ const toNameKey = name => name.trim().replace(/\s+/g, ' ').toLowerCase();
 function toAnswerValues(poll, body) {
     const name = toTitle(body.name, 'Add meg a neved!').replace(/\s+/g, ' ');
     if (name.length > 50) throw new ValidationError('A név legfeljebb 50 karakter lehet!');
+    const hasEmail = typeof body.contactEmail === 'string' && body.contactEmail.trim() !== '';
+    if (poll.emailRequired && !hasEmail) throw new ValidationError('Add meg az e-mail címed, ennél az egyeztetésnél kötelező!');
     if (!Array.isArray(body.slots)) throw new ValidationError('Hibás időpontok!');
     const allSlots = slotsOf(poll);
     const chosen = new Set(body.slots);
@@ -195,7 +201,7 @@ function toAnswerValues(poll, body) {
         nameKey: toNameKey(name),
         // In the poll's order
         slots: allSlots.filter(slot => chosen.has(slot)),
-        contactEmail: typeof body.contactEmail === 'string' && body.contactEmail.trim() !== '' ? toEmail(body.contactEmail) : '',
+        contactEmail: hasEmail ? toEmail(body.contactEmail) : '',
         contactPhone: toPhone(body.contactPhone),
     };
 }
@@ -206,11 +212,11 @@ async function create(userId, body) {
     const values = toPollValues(body);
     const rows = await database.query(
         `INSERT INTO polls ("publicKey", "organizerId", title, description, mode, dates, "weekDays", "dayStart", "dayEnd",
-            "slotMinutes", "meetingMinutes", deadline, "timeZone", "answersVisible")
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING ${COLUMNS}`,
+            "slotMinutes", "meetingMinutes", deadline, "timeZone", "answersVisible", "emailRequired")
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING ${COLUMNS}`,
         [createToken(), userId, encrypt(values.title), encrypt(values.description), values.mode, values.dates, values.weekDays,
             values.dayStart, values.dayEnd, values.slotMinutes, values.meetingMinutes, values.deadline, values.timeZone,
-            values.answersVisible]);
+            values.answersVisible, values.emailRequired]);
     return toPoll(rows[0]);
 }
 
@@ -329,10 +335,10 @@ async function update(poll, body, now = new Date()) {
     return database.transaction(async client => {
         const { rows } = await client.query(
             `UPDATE polls SET title = $2, description = $3, "answersVisible" = $4, deadline = $5, dates = $6, "weekDays" = $7,
-                "dayStart" = $8, "dayEnd" = $9, "timeZone" = $10
+                "dayStart" = $8, "dayEnd" = $9, "timeZone" = $10, "emailRequired" = $11
             WHERE id = $1 RETURNING ${COLUMNS}`,
             [poll.id, encrypt(values.title), encrypt(values.description), values.answersVisible, values.deadline, values.dates,
-                values.weekDays, values.dayStart, values.dayEnd, values.timeZone]);
+                values.weekDays, values.dayStart, values.dayEnd, values.timeZone, values.emailRequired]);
         if (removedDays.length > 0) {
             await client.query(
                 `UPDATE "pollAnswers" SET slots = ARRAY(

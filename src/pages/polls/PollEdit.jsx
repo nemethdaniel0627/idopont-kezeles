@@ -138,6 +138,11 @@ export default function PollEdit() {
                             Mindenki, akinél megvan a link, látni fogja az eddigi válaszokat is, amelyeket rejtett válaszokkal adtak.
                         </Alert>
                         : null}
+                    emailNote={answerCount > 0 && changes.emailRequired === true
+                        ? <Alert severity="info">
+                            Az eddigi válaszok e-mail cím nélkül is megmaradnak; aki módosítja a válaszát, annak már meg kell adnia.
+                        </Alert>
+                        : null}
                     timeZoneNote={answerCount > 0 && "timeZone" in changes
                         ? <Alert severity="warning">
                             Az eddig bejelölt órák nem változnak, de ezután az új időzóna szerint értendők.

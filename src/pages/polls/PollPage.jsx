@@ -128,7 +128,14 @@ export default function PollPage() {
 
     const answerButton = () => {
         if (own) {
-            startEditing({ name: own.name, contactEmail: own.contactEmail, contactPhone: own.contactPhone }, own.slots);
+            const who = { name: own.name, contactEmail: own.contactEmail, contactPhone: own.contactPhone };
+            // The email is required, but this answer has none (or it is not known here): asked first
+            if (data.poll.emailRequired && !own.contactEmail) {
+                setRespondent(who);
+                setDialogOpen(true);
+            } else {
+                startEditing(who, own.slots);
+            }
         } else {
             setDialogOpen(true);
         }
@@ -137,6 +144,10 @@ export default function PollPage() {
     // The same name as an earlier answer edits that answer, as on lettucemeet
     const continueWithName = (values) => {
         setDialogOpen(false);
+        if (own) {
+            startEditing(values, own.slots);
+            return;
+        }
         const earlier = data.answers ? data.answers.find(answer => nameKey(answer.name) === nameKey(values.name)) : undefined;
         if (earlier) setMessage({ severity: "info", text: `Már van válasz ${earlier.name} névvel, most azt módosítod.` });
         startEditing(values, earlier ? earlier.slots : pendingSlot ? [pendingSlot] : []);
@@ -430,7 +441,8 @@ export default function PollPage() {
                     name: stored && stored.name ? stored.name : (user && user.name) || "",
                     contactEmail: user ? user.email : "", contactPhone: user ? user.phone : "",
                 }}
-                existingNames={data.answers && !editing ? data.answers.map(answer => answer.name) : []}
+                emailRequired={poll.emailRequired}
+                existingNames={data.answers && !editing && !own ? data.answers.map(answer => answer.name) : []}
                 onClose={() => { setDialogOpen(false); setPendingSlot(null); }}
                 onContinue={dialogContinue} />
 

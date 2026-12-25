@@ -19,7 +19,7 @@ export default function PollCreate() {
     const [weekDays, setWeekDays] = useState([]);
     const [form, setForm] = useState({
         title: "", description: "", dayStart: "09:00", dayEnd: "17:00", slotMinutes: 30, meetingMinutes: "",
-        hasDeadline: false, deadline: null, timeZone: DEFAULT_TIME_ZONE, answersVisible: true,
+        hasDeadline: false, deadline: null, timeZone: DEFAULT_TIME_ZONE, answersVisible: true, emailRequired: false,
     });
     const [error, setError] = useState("");
     const [saving, setSaving] = useState(false);
@@ -77,6 +77,7 @@ export default function PollCreate() {
                 deadline: form.hasDeadline ? form.deadline : null,
                 timeZone: form.timeZone,
                 answersVisible: form.answersVisible,
+                emailRequired: form.emailRequired,
             });
             // The poll page then shows the link to send right at the top
             navigate(`/egyeztetes/${res.data.result.publicKey}`, { state: { created: true } });

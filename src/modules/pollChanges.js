@@ -20,6 +20,7 @@ export function toEditForm(poll) {
         deadline: poll.deadline === null ? null : new Date(poll.deadline),
         timeZone: poll.timeZone,
         answersVisible: poll.answersVisible,
+        emailRequired: poll.emailRequired,
     };
 }
 
@@ -30,7 +31,7 @@ export function pollChanges(poll, form) {
     ["title", "description"].forEach(field => {
         if (form[field].trim() !== poll[field]) changes[field] = form[field].trim();
     });
-    ["dayStart", "dayEnd", "timeZone", "answersVisible"].forEach(field => {
+    ["dayStart", "dayEnd", "timeZone", "answersVisible", "emailRequired"].forEach(field => {
         if (form[field] !== poll[field]) changes[field] = form[field];
     });
     if (addedDays(poll, form).length > 0 || removedDays(poll, form).length > 0) changes[daysField(poll)] = [...form.days];

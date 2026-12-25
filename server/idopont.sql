@@ -99,6 +99,8 @@ CREATE TABLE polls (
   "timeZone" TEXT NOT NULL DEFAULT 'Europe/Budapest',
   -- Whether everyone sees all answers and the result, or only the organizer and admins
   "answersVisible" BOOLEAN NOT NULL DEFAULT true,
+  -- Whether an answer needs an email address
+  "emailRequired" BOOLEAN NOT NULL DEFAULT false,
   "closedAt" TIMESTAMP WITH TIME ZONE DEFAULT NULL,
   "createdAt" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
   "deletedAt" TIMESTAMP WITH TIME ZONE DEFAULT NULL,

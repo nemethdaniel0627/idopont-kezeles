@@ -167,6 +167,21 @@ test("a change that would break the answers is refused", () => {
     refused({ title: " " }, /Nincs megadva/);
 });
 
+test("a poll can require an email address from its respondents", () => {
+    assert.equal(toPollValues(body, now).emailRequired, false);
+    assert.equal(toPollValues({ ...body, emailRequired: true }, now).emailRequired, true);
+    assert.equal(toPollChanges({ ...stored, emailRequired: true }, { title: "Más" }, now).emailRequired, true);
+    assert.equal(toPollChanges({ ...stored, emailRequired: true }, { emailRequired: false }, now).emailRequired, false);
+    assert.throws(() => toPollChanges(stored, { emailRequired: "igen" }, now), /Hibás e-mail beállítás/);
+
+    const required = { ...poll, emailRequired: true };
+    assert.throws(() => toAnswerValues(required, { name: "Anna", slots: [] }), /Add meg az e-mail címed/);
+    assert.throws(() => toAnswerValues(required, { name: "Anna", slots: [], contactEmail: "  " }), /Add meg az e-mail címed/);
+    assert.throws(() => toAnswerValues(required, { name: "Anna", slots: [], contactEmail: "nem-email" }), /Hibás e-mail/);
+    assert.equal(toAnswerValues(required, { name: "Anna", slots: [], contactEmail: " Anna@Example.hu " }).contactEmail, "anna@example.hu");
+    assert.equal(toAnswerValues(poll, { name: "Anna", slots: [] }).contactEmail, "");
+});
+
 test("an answer may only have the poll's own slots, in the poll's order", () => {
     const values = toAnswerValues(poll, { name: "  Kiss   Anna ", slots: ["2026-11-04 09:00", "2026-11-03 10:00", "2026-11-03 10:00"] });
     assert.equal(values.name, "Kiss Anna");
