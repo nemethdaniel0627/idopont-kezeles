@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { STRIP_ORDER, weightLabel, withWeight } from "../../modules/answerWeights";
 import { WHOLE_DAY, dayHeader, slotId, timeRange, toMinutes, toTime } from "../../modules/pollSlots";
 import ShareStrip from "./ShareStrip";
@@ -10,19 +10,23 @@ import useRangeSelect from "./useRangeSelect";
 const LIGHTEST = [230, 233, 236];
 const DARKEST = [152, 161, 168];
 
+// The mouse has to stay still over a slot this long for the tooltip
+const HOVER_MS = 1000;
+
 // The availability grid: the poll's days as columns, its slots as rows (a single row when whole days are marked).
 // The times are on both sides, so they are close to every day on a wide screen; phones show only the left one.
 // - editing: `selected` (a Map) has the weight of the marked slots, each slot has its weight's color, 0 when it is not
 //   in it. Marking gives a slot the chosen `weight`. With a mouse, dragging, or moving with Shift held, marks the
 //   rectangle between the first slot and the one under the pointer (useRangeSelect.js), so no slot is missed however
-//   fast the mouse moves; on a touch screen each tap marks a slot. A day's header marks the whole day. A thick line across the days shows where the slot under the mouse starts; while dragging, one
-//   at the top and one at the bottom of the rectangle.
+//   fast the mouse moves; on a touch screen each tap marks a slot. A day's header marks the whole day.
+//   A thick line across the days shows where the slot under the mouse starts; while dragging, one at the top and one at
+//   the bottom of the rectangle.
 // - viewing: each slot is as dark a gray as the share of respondents available then (`counts`, `total`), and the strip
-//   across it shows how the answers are shared among the weights (`weightCounts(slot)`);
-//   clicking one shows who is available in `onSlotFocus`, and with a mouse a tooltip shows the same, with the names
-//   from `namesIn(slot)`. When the answers are hidden from the viewer, `ownSlots` (a Set) marks only the viewer's
-//   own answer instead, and there is no tooltip.
-export default function PollGrid({ days, times, slotMinutes, editing, selected, setSelected, weight, counts, total, namesIn, weightCounts, ownSlots, focusedSlot, onSlotFocus }) {
+//   across it shows how the answers are shared among the weights (`weightCounts(slot)`).
+//   When the mouse rests on a slot, a tooltip shows who answered what (`namesIn(slot)`, from groupNames). Clicks, taps
+//   and keys go to `onSlotClick(slot, byMouse)`. When the answers are hidden from the viewer, `ownSlots` (a Set) marks
+//   only the viewer's own answer instead, and there is no tooltip.
+export default function PollGrid({ days, times, slotMinutes, editing, selected, setSelected, weight, counts, total, namesIn, weightCounts, ownSlots, focusedSlot, onSlotClick }) {
     const wholeDay = slotMinutes === WHOLE_DAY;
     // The slots of the rectangle between two cells, a cell being { day, time } indexes
     const slotsBetween = (from, to) => {
@@ -34,18 +38,35 @@ export default function PollGrid({ days, times, slotMinutes, editing, selected, 
     };
     const { range, over, isMouseClick, cellProps } = useRangeSelect({ enabled: editing, selected, setSelected, idsBetween: slotsBetween, rangeValue: () => weight, paint: withWeight });
 
-    // The cell under the mouse, for the tooltip. One tooltip serves every cell: a grid can have thousands of them.
-    const [hoveredCell, setHoveredCell] = useState(null);
-    const pointerOver = event => {
-        if (event.pointerType === "mouse") setHoveredCell(event.target.closest(".poll-grid_cell"));
-    };
     const showsAnswers = !editing && !ownSlots && total > 0;
+
+    // The cell with the tooltip. One tooltip serves every cell: a grid can have thousands of them.
+    const [hoveredCell, setHoveredCell] = useState(null);
+    const hoverTimer = useRef(null);
+    const hideTooltip = () => {
+        clearTimeout(hoverTimer.current);
+        setHoveredCell(null);
+    };
+    // Every move starts the wait again. Once shown, the tooltip stays while the mouse is over its cell or over the tooltip
+    // itself (React sends its events here too).
+    const pointerMove = event => {
+        if (!showsAnswers || event.pointerType !== "mouse" || event.target.closest(".slot-tooltip")) return;
+        const cell = event.target.closest(".poll-grid_cell");
+        if (cell !== null && cell === hoveredCell) return;
+        hideTooltip();
+        if (cell !== null) hoverTimer.current = setTimeout(() => setHoveredCell(cell), HOVER_MS);
+    };
+    useEffect(() => {
+        if (!showsAnswers) hideTooltip();
+    }, [showsAnswers]);
+    useEffect(() => () => clearTimeout(hoverTimer.current), []);
 
     const mark = slots => setSelected(previous => withWeight(previous, slots, weight));
 
     const click = (event, slot) => {
         if (!editing) {
-            onSlotFocus(slot === focusedSlot ? null : slot);
+            hideTooltip();
+            onSlotClick(slot, isMouseClick(event));
             return;
         }
         if (!isMouseClick(event)) mark([slot]);
@@ -81,7 +102,8 @@ export default function PollGrid({ days, times, slotMinutes, editing, selected, 
 
     return (
         <div className={`poll-grid${editing ? " poll-grid_editing" : ""}${wholeDay ? " poll-grid_whole-day" : ""}`} role="grid"
-            style={{ "--poll-days": days.length }} onPointerOver={pointerOver} onPointerLeave={() => setHoveredCell(null)}>
+            style={{ "--poll-days": days.length }} 
+            onPointerOver={pointerMove} onPointerMove={pointerMove} onPointerLeave={hideTooltip}>
             <div className="poll-grid_corner" role="columnheader" />
             {days.map(day => {
                 const header = dayHeader(day);
@@ -136,7 +158,7 @@ export default function PollGrid({ days, times, slotMinutes, editing, selected, 
             {lines.map((index, i) =>
                 <div key={i} className="poll-grid_line" aria-hidden="true" style={{ gridRow: index + 2, gridColumn: `2 / ${days.length + 2}` }} />)}
             {showsAnswers && hoveredCell !== null
-                ? <SlotTooltip anchor={hoveredCell} names={namesIn(hoveredCell.dataset.slot)} total={total} />
+                ? <SlotTooltip anchor={hoveredCell} groups={namesIn(hoveredCell.dataset.slot)} />
                 : <></>}
         </div>
     );

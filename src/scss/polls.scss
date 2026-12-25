@@ -18,7 +18,8 @@ $strip-weights: (0: #e8635c, 1: #ffc21a, 2: #6cc644, 3: #14914f);
         border-color: $color;
     }
 
-    .poll-answers_legend .weight-#{$weight} {
+    .poll-answers_legend .weight-#{$weight},
+    .slot-names .weight-#{$weight} {
         background-color: $color;
     }
 }
@@ -618,38 +619,77 @@ $strip-weights: (0: #e8635c, 1: #ffc21a, 2: #6cc644, 3: #14914f);
     border-top: 1px solid #d8dee9;
 }
 
-// Who is available in the slot under the mouse. It never gets in the mouse's way.
-.slot-tooltip {
-    z-index: 10;
-    pointer-events: none;
-
-    &_box {
-        margin: 0.6rem;
-        padding: 0.8rem 1.2rem;
-        max-width: min(60rem, 90vw);
-        border-radius: 0.6rem;
-        background: var(--calendar-dark);
-        color: #fff;
-        font-size: 1.4rem;
-        line-height: 1.5;
-        box-shadow: 0 0.2rem 0.8rem rgba(0, 0, 0, 0.25);
-    }
+// Who answered what for a slot, in the tooltip and in the dialog
+.slot-names {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    font-size: 1.4rem;
+    line-height: 1.5;
 
     &_count {
         font-size: 1.6rem;
     }
 
+    // A long list scrolls under the count, without moving the page at its end
+    &_groups {
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    h3 {
+        display: flex;
+        align-items: center;
+        gap: 0.8rem;
+        margin: 0.6rem 0 0.2rem;
+        font-size: 1.4rem;
+        font-weight: bold;
+        color: inherit;
+    }
+
+    i {
+        flex: none;
+        width: 1.2rem;
+        height: 1.2rem;
+        border-radius: 0.3rem;
+    }
+
     ul {
-        display: grid;
-        column-gap: 1.6rem;
-        margin: 0.2rem 0 0;
-        padding: 0;
+        margin: 0;
+        padding: 0 0 0 2rem;
         list-style: none;
     }
 
     li {
-        max-width: 26rem;
         overflow-wrap: anywhere;
+    }
+}
+
+.slot-tooltip {
+    z-index: 10;
+    pointer-events: none;
+
+    // The mouse has to reach the list to scroll it
+    &.scrolls {
+        pointer-events: auto;
+    }
+
+    &_box {
+        margin: 0.6rem;
+        padding: 0.8rem 1.2rem;
+        display: flex;
+        max-width: 30rem;
+        max-height: min(30rem, 45vh);
+        border-radius: 0.6rem;
+        background: var(--calendar-dark);
+        color: #fff;
+        box-shadow: 0 0.2rem 0.8rem rgba(0, 0, 0, 0.25);
+    }
+
+    .slot-names_groups {
+        padding-right: 0.8rem;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(255, 255, 255, 0.5) transparent;
     }
 }
 

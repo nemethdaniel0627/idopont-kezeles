@@ -21,6 +21,16 @@ export function countWeights(answers, slot) {
     return counts;
 }
 
+// Who gave the slot which weight, the best answer first, the names in alphabetical order: [{ weight: 3, names: ["Anna"] }].
+// Only the weights somebody gave.
+export function groupNames(answers, slot) {
+    return STRIP_ORDER.map(weight => ({
+        weight,
+        names: answers.filter(answer => (answer.weights[slot] || 0) === weight).map(answer => answer.name)
+            .sort((a, b) => a.localeCompare(b, "hu")),
+    })).filter(group => group.names.length !== 0);
+}
+
 // The marked slots with their weights, as a Map: only the ones above 0
 export const toWeightMap = weights => new Map(Object.entries(weights || {}).filter(([, weight]) => weight > 0));
 

@@ -15,8 +15,9 @@ import VisibilityIcon from '@mui/icons-material/Visibility';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
 import AdminPage from "../../components/AdminPage";
 import PollGrid from "../../components/polls/PollGrid";
+import SlotDialog from "../../components/polls/SlotDialog";
 import WeightPicker from "../../components/polls/WeightPicker";
-import { DEFAULT_WEIGHT, STRIP_ORDER, countWeights, toWeightMap, weightLabel } from "../../modules/answerWeights";
+import { DEFAULT_WEIGHT, STRIP_ORDER, countWeights, groupNames, toWeightMap, weightLabel } from "../../modules/answerWeights";
 import AnswerDialog from "../../components/polls/AnswerDialog";
 import { useAuth } from "../../auth/AuthContext";
 import { errorMessage } from "../../modules/api";
@@ -72,6 +73,9 @@ export default function PollPage() {
     const [respondent, setRespondent] = useState(null);
     const [dialogOpen, setDialogOpen] = useState(false);
     const [focusedSlot, setFocusedSlot] = useState(null);
+    // The slot whose answers are shown in a dialog
+    const [namesSlot, setNamesSlot] = useState(null);
+    const lastNames = useRef({ title: "", groups: [] });
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState("");
     const [newLink, setNewLink] = useState(false);
@@ -184,14 +188,19 @@ export default function PollPage() {
         setPendingSlot(null);
     };
 
-    // Clicking the grid before answering starts answering, with that slot marked; otherwise it shows who is free then
-    const slotClicked = (slot) => {
-        if (slot !== null && !data.closed && !own && !editing) {
-            setPendingSlot(slot);
-            setDialogOpen(true);
-            return;
-        }
-        setFocusedSlot(slot);
+    // Starts answering with this slot marked
+    const answerFrom = (slot) => {
+        setPendingSlot(slot);
+        setDialogOpen(true);
+    };
+
+    // A mouse click on the grid before answering starts answering. Who answered what is shown by the grid's tooltip for a
+    // mouse, and by a dialog for a tap or a key. When there are no answers to show, a line under the grid says so.
+    const slotClicked = (slot, byMouse) => {
+        const showsNames = data.answers !== null && data.answers.length !== 0;
+        if (showsNames && !byMouse) setNamesSlot(slot);
+        else if (!data.closed && !own) answerFrom(slot);
+        else if (!showsNames) setFocusedSlot(slot === focusedSlot ? null : slot);
     };
 
     // While editing the dialog only changes the name and contacts
@@ -300,16 +309,19 @@ export default function PollPage() {
     const wholeDay = poll.slotMinutes === WHOLE_DAY;
     const pollLink = `${window.location.origin}/egyeztetes/${key}`;
     const total = data.answers ? data.answers.length : 0;
-    const namesIn = slot => data.answers ? data.answers.filter(answer => answer.slots.includes(slot)).map(answer => answer.name) : [];
-    const focused = focusedSlot ? (() => {
-        const [day, time] = focusedSlot.split(" ");
-        const names = namesIn(focusedSlot);
-        return { label: rangeText({ day, from: time, to: toTime(toMinutes(time) + poll.slotMinutes) }), names };
-    })() : null;
+    const namesIn = slot => groupNames(data.answers || [], slot);
+    const slotLabel = slot => {
+        const [day, time] = slot.split(" ");
+        return rangeText({ day, from: time, to: toTime(toMinutes(time) + poll.slotMinutes) });
+    };
 
     const common = data.results ? data.results.common : [];
     // Answers hidden from this viewer: the grid shows only their own answer
     const hidden = !data.answers;
+
+    // Kept while the dialog closes, so it does not empty on the way out
+    if (namesSlot !== null) lastNames.current = { title: slotLabel(namesSlot), groups: namesIn(namesSlot) };
+    const shownNames = lastNames.current;
 
     // Sharing is the main action; closing and deleting are kept apart in a menu
     const actions = <>
@@ -430,17 +442,15 @@ export default function PollPage() {
                         <PollGrid days={data.days} times={data.times} slotMinutes={poll.slotMinutes} editing={editing}
                             selected={selected} setSelected={setSelected} weight={weight} counts={data.results ? data.results.counts : {}}
                             total={total} namesIn={namesIn} weightCounts={slot => countWeights(data.answers, slot)} ownSlots={hidden ? new Set(own ? own.slots : []) : null}
-                            focusedSlot={focusedSlot} onSlotFocus={slotClicked} />
+                            focusedSlot={focusedSlot} onSlotClick={slotClicked} />
                     </div>
                     <p className="admin-section_hint poll-answers_zone">Az időpontok {poll.timeZone} időzóna szerint értendők.</p>
 
-                    {!editing && focused
+                    {!editing && focusedSlot
                         ? <p className="poll-answers_focused" role="status">
-                            <strong>{focused.label}</strong>: {hidden
+                            <strong>{slotLabel(focusedSlot)}</strong>: {hidden
                                 ? own && own.slots.includes(focusedSlot) ? "ráérsz." : own ? "ekkor nem jelölted be, hogy ráérsz." : "még nem válaszoltál."
-                                : total === 0
-                                ? "még senki sem válaszolt."
-                                : <>{focused.names.length}/{total} ráér{focused.names.length ? ` – ${focused.names.join(", ")}` : ""}</>}
+                                : "még senki sem válaszolt."}
                         </p>
                         : <></>}
                     {!editing && data.answers && data.answers.length
@@ -449,12 +459,15 @@ export default function PollPage() {
                                 <span>A csík a válaszok aránya:</span>
                                 {STRIP_ORDER.map(w => <span key={w} className="poll-answers_legend-item"><i className={`weight-${w}`} />{weightLabel(w)}</span>)}
                             </p>
-                            <p className="admin-section_hint poll-answers_hint-mouse">Minél sötétebb egy {wholeDay ? "nap" : "idősáv"}, annál többen érnek rá; vidd fölé az egeret, hogy lásd, kik.</p>
-                            <p className="admin-section_hint poll-answers_hint-touch">Minél sötétebb egy {wholeDay ? "nap" : "idősáv"}, annál többen érnek rá; koppints rá, hogy lásd, kik.</p>
+                            <p className="admin-section_hint poll-answers_hint-mouse">Minél sötétebb egy {wholeDay ? "nap" : "idősáv"}, annál többen érnek rá; állj fölé az egérrel egy másodpercig, hogy lásd, ki mit válaszolt.</p>
+                            <p className="admin-section_hint poll-answers_hint-touch">Minél sötétebb egy {wholeDay ? "nap" : "idősáv"}, annál többen érnek rá; koppints rá, hogy lásd, ki mit válaszolt.</p>
                         </>
                         : <></>}
                     {!editing && !own && !data.closed
-                        ? <p className="admin-section_hint">Kattints egy {wholeDay ? "napra" : "idősávra"}, vagy az „Időpontjaim megadása” gombra a válaszadáshoz.</p>
+                        ? <>
+                            <p className="admin-section_hint poll-answers_hint-mouse">Kattints egy {wholeDay ? "napra" : "idősávra"}, vagy az „Időpontjaim megadása” gombra a válaszadáshoz.</p>
+                            <p className="admin-section_hint poll-answers_hint-touch">A válaszadáshoz koppints az „Időpontjaim megadása” gombra.</p>
+                        </>
                         : <></>}
 
                     {own && !editing
@@ -477,6 +490,9 @@ export default function PollPage() {
                         : <></>}
                 </section>
             </div>
+
+            <SlotDialog open={namesSlot !== null} title={shownNames.title} groups={shownNames.groups} onClose={() => setNamesSlot(null)}
+                onAnswer={!own && !data.closed ? () => { setNamesSlot(null); answerFrom(namesSlot); } : undefined} />
 
             <AnswerDialog open={dialogOpen}
                 initial={respondent || {
