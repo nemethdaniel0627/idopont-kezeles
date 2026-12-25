@@ -12,7 +12,7 @@ $weights: (0: #f9d9d6, 1: #ffe28a, 2: #cdeed6, 3: #7fcfa0);
 }
 
 // The same colors, stronger: for the thin strips of the answers' shares, seen on every gray of the cells
-$strip-weights: (0: #e8635c, 1: #ffc21a, 2: #a3e6a0, 3: #14914f);
+$strip-weights: (0: #e8635c, 1: #ffc21a, 2: #6cc644, 3: #14914f);
 @each $weight, $color in $strip-weights {
     .share-strip .weight-#{$weight} {
         border-color: $color;
@@ -499,7 +499,7 @@ $strip-weights: (0: #e8635c, 1: #ffc21a, 2: #a3e6a0, 3: #14914f);
     // browsers round those to whole pixels: every row's strip is equally thick.
     --strip-height: 0.245rem;
     // A thin outline, which sets the colors apart from the gray
-    border: 1px solid #fff;
+    // border: 1px solid #fff;
 
     &_part {
         flex-basis: 0;
