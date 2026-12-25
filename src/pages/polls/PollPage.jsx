@@ -231,7 +231,8 @@ export default function PollPage() {
             setOwn(answer);
             setEditing(false);
             setMessage({ severity: "success", text: "A válaszodat elmentettük." });
-            await load();
+            // A new name or key loads the page again by itself; this `load` still has the old ones, and would lose the answer
+            if (next.name === storedName && next.editKey === editKey) await load();
         } catch (err) {
             setSaveError(errorMessage(err, "Nem sikerült menteni a válaszodat!"));
         }
