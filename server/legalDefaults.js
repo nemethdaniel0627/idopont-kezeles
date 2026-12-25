@@ -34,7 +34,7 @@ const privacy = `## 1. Az adatkezelő
 ## 2. Milyen adatokat kezelünk, és miért
 - Regisztráció: név, e-mail cím, telefonszám (nem kötelező), jelszó (csak visszafejthetetlen, titkosított formában), a regisztráció ideje és a feltételek elfogadása. Cél: a fiók és a belépés működése. Jogalap: a szolgáltatás nyújtása (GDPR 6. cikk (1) b) pont).
 - Foglalás: a foglalás megnevezése, leírása, időpontja, valamint az e-mail cím vagy telefonszám. Cél: a foglalás nyilvántartása, módosítása, lemondása, és értesítés, ha az erőforrás megszűnik. Jogalap: GDPR 6. cikk (1) b) pont.
-- Egyeztetés: a válaszadó neve, a bejelölt időpontok és a megadott (nem kötelező) elérhetőség; a szervezőnél az egyeztetés adatai. Jogalap: GDPR 6. cikk (1) b) pont.
+- Egyeztetés: a válaszadó neve, a bejelölt időpontok és a megadott elérhetőség (nem kötelező, kivéve ha a szervező e-mail címet kér); a szervezőnél az egyeztetés adatai. Jogalap: GDPR 6. cikk (1) b) pont.
 - Biztonság: a belépéshez egy munkamenet-süti; a sikertelen belépési kísérleteknél az IP-cím legfeljebb 1 óráig, csak a szerver memóriájában. Cél: a jelszavak kitalálásának megakadályozása. Jogalap: jogos érdek (GDPR 6. cikk (1) f) pont).
 
 ## 3. Ki látja az adataidat

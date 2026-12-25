@@ -19,19 +19,13 @@ export default function PollCreate() {
     const [weekDays, setWeekDays] = useState([]);
     const [form, setForm] = useState({
         title: "", description: "", dayStart: "09:00", dayEnd: "17:00", slotMinutes: 30, meetingMinutes: "",
-        hasDeadline: false, deadline: null, timeZone: DEFAULT_TIME_ZONE, answersVisible: true,
+        hasDeadline: false, deadline: null, timeZone: DEFAULT_TIME_ZONE, answersVisible: true, emailRequired: false,
     });
     const [error, setError] = useState("");
     const [saving, setSaving] = useState(false);
     const set = (field, value) => setForm(previous => ({ ...previous, [field]: value }));
 
     const dayCount = mode === "dates" ? dates.size : weekDays.length;
-    const toggleDate = day => setDates(previous => {
-        const next = new Set(previous);
-        if (next.has(day)) next.delete(day);
-        else next.add(day);
-        return next;
-    });
 
     // Marking whole days: the window is the whole day and there is no meeting length. The window chosen before
     // stays in the form, so it comes back with a shorter slot.
@@ -77,6 +71,7 @@ export default function PollCreate() {
                 deadline: form.hasDeadline ? form.deadline : null,
                 timeZone: form.timeZone,
                 answersVisible: form.answersVisible,
+                emailRequired: form.emailRequired,
             });
             // The poll page then shows the link to send right at the top
             navigate(`/egyeztetes/${res.data.result.publicKey}`, { state: { created: true } });
@@ -117,7 +112,7 @@ export default function PollCreate() {
                             : "Általános heti időpont, nem konkrét dátum: például egy rendszeres heti megbeszéléshez."}
                     </p>
                     {mode === "dates"
-                        ? <DayPicker selected={dates} onToggle={toggleDate} />
+                        ? <DayPicker selected={dates} onChange={setDates} />
                         : <ToggleButtonGroup color="primary" value={weekDays} onChange={(event, value) => setWeekDays(value)}
                             className="poll-create_week-days" aria-label="A hét napjai">
                             {WEEK_DAYS.map(day => <ToggleButton key={day} value={day}>{day}</ToggleButton>)}

@@ -1,4 +1,4 @@
-import { dayLabel, dayHeader, rangeText, describeDays, durationText, timeOptions, monthWeeks, formatDay, parseDay } from "./pollSlots";
+import { daysBetween, dayLabel, dayHeader, rangeText, describeDays, durationText, timeOptions, monthWeeks, formatDay, parseDay } from "./pollSlots";
 
 it("labels dates with their Hungarian week day, and week days as they are", () => {
     expect(dayLabel("2026-11-03")).toBe("kedd, 11. 03.");
@@ -25,6 +25,12 @@ it("writes at least three days in a row as a range", () => {
     // Over the clock changes too
     expect(text(["2026-10-24", "2026-10-25", "2026-10-26"])).toBe("okt. 24 (Szo) – okt. 26 (H)");
     expect(text(["2027-03-27", "2027-03-28", "2027-03-29"])).toBe("márc. 27 (Szo) – márc. 29 (H)");
+});
+
+it("lists the days between two dates in either order", () => {
+    expect(daysBetween("2026-12-30", "2027-01-02")).toEqual(["2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02"]);
+    expect(daysBetween("2026-10-26", "2026-10-24")).toEqual(["2026-10-24", "2026-10-25", "2026-10-26"]);
+    expect(daysBetween("2026-12-30", "2026-12-30")).toEqual(["2026-12-30"]);
 });
 
 it("lists the times of a day up to midnight", () => {
