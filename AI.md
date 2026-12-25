@@ -73,6 +73,7 @@ Every response is `{ result }` or `{ error }`, where `error` is a Hungarian mess
 | Poll slots and their labels | `server/pollSlots.js` | `src/modules/pollSlots.js` |
 | What may change in an existing poll (days and window only grow, but past days can be taken out, with their answers; slot and meeting length, mode fixed) | `server/polls.js` `toPollChanges()` | `src/pages/polls/PollEdit.jsx`, `src/modules/pollChanges.js` |
 | Site setting defaults | `server/settings.js` `DEFAULTS` | `src/auth/SettingsContext.jsx` `DEFAULTS` |
+| Marking several slots or days with the mouse (drag, Shift) | – | `src/components/polls/useRangeSelect.js`, used by `PollGrid.jsx` and `DayPicker.jsx` |
 | Poll slot sizes (15/30/60 minutes, or 1440: whole days) | `server/polls.js` `SLOT_SIZES` + the `CHECK` in `idopont.sql` | `src/pages/polls/PollCreate.jsx` buttons |
 
 ## Recipes

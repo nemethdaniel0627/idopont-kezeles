@@ -1,11 +1,12 @@
-import React, { useEffect, useRef, useState } from "react";
+import React from "react";
 import { WHOLE_DAY, dayHeader, slotId, timeRange, toMinutes, toTime } from "../../modules/pollSlots";
+import useRangeSelect from "./useRangeSelect";
 
 // The availability grid: the poll's days as columns, its slots as rows (a single row when whole days are marked).
 // The times are on both sides, so they are close to every day on a wide screen; phones show only the left one.
-// - editing: the slots in `selected` (a Set) are marked. With a mouse, dragging marks or clears the rectangle
-//   between the first slot and the one under the pointer (as the first one turned), so no slot is missed
-//   however fast the mouse moves; on a touch screen each tap toggles a slot. A day's header fills or clears
+// - editing: the slots in `selected` (a Set) are marked. With a mouse, dragging, or moving with Shift held, marks or
+//   clears the rectangle between the first slot and the one under the pointer (useRangeSelect.js), so no slot is
+//   missed however fast the mouse moves; on a touch screen each tap toggles a slot. A day's header fills or clears
 //   the whole day. A thick line across the days shows where the slot under the mouse starts; while dragging, one
 //   at the top and one at the bottom of the rectangle.
 // - viewing: each slot is as blue as the share of respondents available then (`counts`, `total`);
@@ -13,25 +14,15 @@ import { WHOLE_DAY, dayHeader, slotId, timeRange, toMinutes, toTime } from "../.
 //   `ownSlots` (a Set) marks only the viewer's own answer instead.
 export default function PollGrid({ days, times, slotMinutes, editing, selected, setSelected, counts, total, ownSlots, focusedSlot, onSlotFocus }) {
     const wholeDay = slotMinutes === WHOLE_DAY;
-    // While dragging: { day, time } indexes of the first slot, the value it got, and the selection before the drag
-    const [drag, setDrag] = useState(null);
-    // The index of the time under the mouse, or null; while dragging the last one it was over
-    const [hoverTime, setHoverTime] = useState(null);
-    const lastPointer = useRef("mouse");
-
-    // A drag ends wherever the button is let go
-    useEffect(() => {
-        const stop = event => {
-            setDrag(null);
-            if (!(event.target instanceof Element && event.target.closest(".poll-grid_cell"))) setHoverTime(null);
-        };
-        window.addEventListener("pointerup", stop);
-        window.addEventListener("pointercancel", stop);
-        return () => {
-            window.removeEventListener("pointerup", stop);
-            window.removeEventListener("pointercancel", stop);
-        };
-    }, []);
+    // The slots of the rectangle between two cells, a cell being { day, time } indexes
+    const slotsBetween = (from, to) => {
+        const slots = [];
+        for (let d = Math.min(from.day, to.day); d <= Math.max(from.day, to.day); d++) {
+            for (let t = Math.min(from.time, to.time); t <= Math.max(from.time, to.time); t++) slots.push(slotId(days[d], times[t]));
+        }
+        return slots;
+    };
+    const { range, over, isMouseClick, cellProps } = useRangeSelect({ enabled: editing, selected, setSelected, idsBetween: slotsBetween });
 
     const mark = (slot, value) => setSelected(previous => {
         if (previous.has(slot) === value) return previous;
@@ -41,47 +32,12 @@ export default function PollGrid({ days, times, slotMinutes, editing, selected, 
         return next;
     });
 
-    // The drag's rectangle from its first slot to (dayIndex, timeIndex) gets the drag's value
-    const paintTo = (start, dayIndex, timeIndex) => {
-        const next = new Set(start.before);
-        for (let d = Math.min(start.day, dayIndex); d <= Math.max(start.day, dayIndex); d++) {
-            for (let t = Math.min(start.time, timeIndex); t <= Math.max(start.time, timeIndex); t++) {
-                const slot = slotId(days[d], times[t]);
-                if (start.value) next.add(slot);
-                else next.delete(slot);
-            }
-        }
-        setSelected(next);
-    };
-
-    const pointerDown = (event, slot, dayIndex, timeIndex) => {
-        lastPointer.current = event.pointerType;
-        if (!editing || event.pointerType !== "mouse" || event.button !== 0) return;
-        // No text selection while dragging
-        event.preventDefault();
-        const start = { day: dayIndex, time: timeIndex, value: !selected.has(slot), before: selected };
-        setDrag(start);
-        setHoverTime(timeIndex);
-        paintTo(start, dayIndex, timeIndex);
-    };
-
-    const pointerEnter = (event, dayIndex, timeIndex) => {
-        if (!editing || event.pointerType !== "mouse") return;
-        setHoverTime(timeIndex);
-        if (drag !== null) paintTo(drag, dayIndex, timeIndex);
-    };
-
-    const pointerLeave = () => {
-        if (drag === null) setHoverTime(null);
-    };
-
-    const click = slot => {
+    const click = (event, slot) => {
         if (!editing) {
             onSlotFocus(slot === focusedSlot ? null : slot);
             return;
         }
-        // A mouse click was already handled when the button went down
-        if (lastPointer.current !== "mouse") mark(slot, !selected.has(slot));
+        if (!isMouseClick(event)) mark(slot, !selected.has(slot));
     };
 
     const toggleDay = day => {
@@ -99,7 +55,7 @@ export default function PollGrid({ days, times, slotMinutes, editing, selected, 
         if (event.key === "Enter" || event.key === " ") {
             event.preventDefault();
             if (editing) mark(slot, !selected.has(slot));
-            else click(slot);
+            else click(event, slot);
         }
     };
 
@@ -114,9 +70,9 @@ export default function PollGrid({ days, times, slotMinutes, editing, selected, 
     const endTime = times.length !== 0 ? toTime(toMinutes(times[times.length - 1]) + slotMinutes) : "";
 
     // The thick lines, each at the top of the row with this index (times.length: the end of the last slot)
-    const lines = !editing || wholeDay || hoverTime === null ? []
-        : drag === null ? [hoverTime]
-        : [Math.min(drag.time, hoverTime), Math.max(drag.time, hoverTime) + 1];
+    const lines = !editing || wholeDay || over === null ? []
+        : range === null ? [over.time]
+        : [Math.min(range.from.time, over.time), Math.max(range.from.time, over.time) + 1];
     const timeClass = index => `poll-grid_time${lines.includes(index) ? " lined" : ""}`;
 
     return (
@@ -149,10 +105,8 @@ export default function PollGrid({ days, times, slotMinutes, editing, selected, 
                                 aria-selected={editing ? isSelected : slot === focusedSlot}
                                 className={`poll-grid_cell${isSelected ? " marked" : ""}${dayIndex === days.length - 1 ? " last" : ""}${!editing && slot === focusedSlot ? " focused" : ""}`}
                                 style={cellStyle(slot)}
-                                onPointerDown={event => pointerDown(event, slot, dayIndex, timeIndex)}
-                                onPointerEnter={event => pointerEnter(event, dayIndex, timeIndex)}
-                                onPointerLeave={pointerLeave}
-                                onClick={() => click(slot)}
+                                {...cellProps({ day: dayIndex, time: timeIndex })}
+                                onClick={event => click(event, slot)}
                                 onKeyDown={event => keyDown(event, slot)} />
                         );
                     })}

@@ -57,6 +57,14 @@ function nextDay(day) {
     return formatDay(new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1));
 }
 
+// Every date between two dates, both included, in either order
+export function daysBetween(from, to) {
+    const days = [];
+    const last = from < to ? to : from;
+    for (let day = from < to ? from : to; day <= last; day = nextDay(day)) days.push(day);
+    return days;
+}
+
 // The poll's days in a short line: "dec. 04 (P), dec. 11 (P) – dec. 13 (V)" or "hétfő, szerda".
 // At least three dates in a row are written as a range.
 export function describeDays(poll) {

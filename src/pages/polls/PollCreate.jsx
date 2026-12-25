@@ -26,12 +26,6 @@ export default function PollCreate() {
     const set = (field, value) => setForm(previous => ({ ...previous, [field]: value }));
 
     const dayCount = mode === "dates" ? dates.size : weekDays.length;
-    const toggleDate = day => setDates(previous => {
-        const next = new Set(previous);
-        if (next.has(day)) next.delete(day);
-        else next.add(day);
-        return next;
-    });
 
     // Marking whole days: the window is the whole day and there is no meeting length. The window chosen before
     // stays in the form, so it comes back with a shorter slot.
@@ -118,7 +112,7 @@ export default function PollCreate() {
                             : "Általános heti időpont, nem konkrét dátum: például egy rendszeres heti megbeszéléshez."}
                     </p>
                     {mode === "dates"
-                        ? <DayPicker selected={dates} onToggle={toggleDate} />
+                        ? <DayPicker selected={dates} onChange={setDates} />
                         : <ToggleButtonGroup color="primary" value={weekDays} onChange={(event, value) => setWeekDays(value)}
                             className="poll-create_week-days" aria-label="A hét napjai">
                             {WEEK_DAYS.map(day => <ToggleButton key={day} value={day}>{day}</ToggleButton>)}

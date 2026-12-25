@@ -371,8 +371,8 @@ export default function PollPage() {
                             <p><strong>{respondent.name}</strong>, jelöld be, {wholeDay ? "mely napokon" : "mikor"} érsz rá!</p>
                             <p className="admin-section_hint poll-answers_hint-mouse">
                                 {wholeDay
-                                    ? "Kattints azokra a napokra, amikor ráérsz. Egérrel húzva több napot is kijelölhetsz vagy törölhetsz."
-                                    : "Egérrel húzva több idősávot is kijelölhetsz vagy törölhetsz. A nap nevére kattintva az egész napot kijelölöd vagy törlöd."}
+                                    ? "Kattints azokra a napokra, amikor ráérsz. Egérrel húzva, vagy a Shift billentyűt nyomva tartva több napot is kijelölhetsz vagy törölhetsz."
+                                    : "Egérrel húzva, vagy a Shift billentyűt nyomva tartva több idősávot is kijelölhetsz vagy törölhetsz. A nap nevére kattintva az egész napot kijelölöd vagy törlöd."}
                             </p>
                             <p className="admin-section_hint poll-answers_hint-touch">
                                 {wholeDay ? "Koppints azokra a napokra, amikor ráérsz." : "Koppints az idősávokra, vagy a nap nevére az egész naphoz."}

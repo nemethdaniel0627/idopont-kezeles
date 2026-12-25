@@ -253,6 +253,8 @@ $available-hover: #cde7f6;
 
 .day-picker {
     max-width: 42rem;
+    user-select: none;
+    -webkit-user-select: none;
 
     &_header {
         display: flex;
@@ -271,6 +273,10 @@ $available-hover: #cde7f6;
         grid-template-columns: repeat(7, 1fr);
         gap: 0.4rem;
         justify-items: center;
+    }
+
+    & &_hint {
+        margin: 1.2rem 0;
     }
 
     &_weekday {
@@ -541,7 +547,8 @@ $available-hover: #cde7f6;
 }
 
 @media (pointer: coarse) {
-    .poll-answers_hint-mouse {
+    .poll-answers_hint-mouse,
+    .day-picker_hint {
         display: none;
     }
 
