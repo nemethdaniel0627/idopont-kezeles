@@ -11,6 +11,15 @@ $weights: (0: #f9d9d6, 1: #ffe28a, 2: #cdeed6, 3: #7fcfa0);
     }
 }
 
+// The same colors, stronger: for the thin strips of the answers' shares, seen on the white and on the blue cells too
+$strip-weights: (0: #e8635c, 1: #ffc21a, 2: #a3e6a0, 3: #14914f);
+@each $weight, $color in $strip-weights {
+    .share-strip .weight-#{$weight},
+    .poll-answers_legend .weight-#{$weight} {
+        background-color: $color;
+    }
+}
+
 .poll-page {
     display: flex;
     flex-direction: column;
@@ -483,9 +492,9 @@ $weights: (0: #f9d9d6, 1: #ffe28a, 2: #cdeed6, 3: #7fcfa0);
 .share-strip {
     display: flex;
     width: 100%;
-    height: 1rem;
-    // Seen on the white and on the blue cells too, and apart from the next day's strip
-    border: 1px solid rgba(5, 55, 66, 0.3);
+    // Thin, so the cell's own blue stays easy to see
+    height: 12.5%;
+    min-height: 0.3rem;
 
     &_part {
         flex-basis: 0;
@@ -509,8 +518,7 @@ $weights: (0: #f9d9d6, 1: #ffe28a, 2: #cdeed6, 3: #7fcfa0);
 
     i {
         width: 1.8rem;
-        height: 1rem;
-        border: 1px solid rgba(5, 55, 66, 0.3);
+        height: 0.6rem;
     }
 }
 
