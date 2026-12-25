@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
 import {
@@ -16,7 +16,7 @@ import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
 import AdminPage from "../../components/AdminPage";
 import PollGrid from "../../components/polls/PollGrid";
 import WeightPicker from "../../components/polls/WeightPicker";
-import { DEFAULT_WEIGHT, toWeightMap, weightLabel } from "../../modules/answerWeights";
+import { DEFAULT_WEIGHT, STRIP_ORDER, countWeights, toWeightMap, weightLabel } from "../../modules/answerWeights";
 import AnswerDialog from "../../components/polls/AnswerDialog";
 import { useAuth } from "../../auth/AuthContext";
 import { errorMessage } from "../../modules/api";
@@ -24,6 +24,8 @@ import { copyText } from "../../modules/clipboard";
 import Calendar from "../../modules/Calendar";
 import { WHOLE_DAY, describeDays, durationText, rangeText, toMinutes, toTime } from "../../modules/pollSlots";
 import { privateLink, remember, remembered } from "../../modules/pollStorage";
+
+const REFRESH_MS = 30 * 1000;
 
 const nameKey = name => name.trim().replace(/\s+/g, " ").toLowerCase();
 
@@ -94,7 +96,12 @@ export default function PollPage() {
 
     const editKey = stored ? stored.editKey : undefined;
     const storedName = stored ? stored.name : undefined;
-    const load = useCallback(async () => {
+    // Only the last started load counts, so a slow earlier one can't bring back old answers
+    const lastLoad = useRef(0);
+    // `quiet`: in the background, a failure (e.g. no network for a moment) leaves the page as it is
+    const load = useCallback(async (quiet = false) => {
+        lastLoad.current += 1;
+        const id = lastLoad.current;
         try {
             const res = await axios.get(`/polls/${key}`);
             const { answers } = res.data.result;
@@ -111,9 +118,11 @@ export default function PollPage() {
                 const byName = answers.find(answer => nameKey(answer.name) === nameKey(storedName));
                 if (byName) mine = { contactEmail: "", contactPhone: "", ...byName };
             }
+            if (id !== lastLoad.current) return;
             setData(res.data.result);
             setOwn(mine);
         } catch (err) {
+            if (quiet || id !== lastLoad.current) return;
             setLoadError(errorMessage(err, "Nem sikerült betölteni az egyeztetést!"));
         }
     }, [key, editKey, storedName]);
@@ -121,6 +130,22 @@ export default function PollPage() {
     useEffect(() => {
         load();
     }, [load, user]);
+
+    // Answers coming in while the page is open show up by themselves: checked every half a minute while the page is in
+    // view, and when the user comes back to it; not while this user is answering, or once the poll is closed
+    const refreshes = data !== null && !data.closed && !editing && !dialogOpen && !saving;
+    useEffect(() => {
+        if (!refreshes) return undefined;
+        const refresh = () => {
+            if (document.visibilityState === "visible") load(true);
+        };
+        const timer = setInterval(refresh, REFRESH_MS);
+        document.addEventListener("visibilitychange", refresh);
+        return () => {
+            clearInterval(timer);
+            document.removeEventListener("visibilitychange", refresh);
+        };
+    }, [refreshes, load]);
 
     const startEditing = (who, weights) => {
         setRespondent(who);
@@ -403,7 +428,7 @@ export default function PollPage() {
                     <div className="poll-answers_grid">
                         <PollGrid days={data.days} times={data.times} slotMinutes={poll.slotMinutes} editing={editing}
                             selected={selected} setSelected={setSelected} weight={weight} counts={data.results ? data.results.counts : {}}
-                            total={total} namesIn={namesIn} ownSlots={hidden ? new Set(own ? own.slots : []) : null}
+                            total={total} namesIn={namesIn} weightCounts={slot => countWeights(data.answers, slot)} ownSlots={hidden ? new Set(own ? own.slots : []) : null}
                             focusedSlot={focusedSlot} onSlotFocus={slotClicked} />
                     </div>
                     <p className="admin-section_hint poll-answers_zone">Az időpontok {poll.timeZone} időzóna szerint értendők.</p>
@@ -419,6 +444,10 @@ export default function PollPage() {
                         : <></>}
                     {!editing && data.answers && data.answers.length
                         ? <>
+                            <p className="poll-answers_legend">
+                                <span>A csík a válaszok aránya:</span>
+                                {STRIP_ORDER.map(w => <span key={w} className="poll-answers_legend-item"><i className={`weight-${w}`} />{weightLabel(w)}</span>)}
+                            </p>
                             <p className="admin-section_hint poll-answers_hint-mouse">Minél kékebb egy {wholeDay ? "nap" : "idősáv"}, annál többen érnek rá; vidd fölé az egeret, hogy lásd, kik.</p>
                             <p className="admin-section_hint poll-answers_hint-touch">Minél kékebb egy {wholeDay ? "nap" : "idősáv"}, annál többen érnek rá; koppints rá, hogy lásd, kik.</p>
                         </>

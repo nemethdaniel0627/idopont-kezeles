@@ -233,6 +233,12 @@ $weights: (0: #f9d9d6, 1: #ffe28a, 2: #cdeed6, 3: #7fcfa0);
         }
     }
 
+    // The strip of the answers is in the middle of its cell
+    &_cell {
+        display: flex;
+        align-items: center;
+    }
+
     // While answering every slot has its weight's color; the lines between them are white, to be seen on each
     &_editing &_cell {
         border-color: #fff;
@@ -471,6 +477,41 @@ $weights: (0: #f9d9d6, 1: #ffe28a, 2: #cdeed6, 3: #7fcfa0);
     top: 0;
     z-index: 4;
     box-shadow: 0 0.4rem 0.8rem rgba(0, 0, 0, 0.08);
+}
+
+// How the answers to a slot are shared among the weights, from edge to edge of its cell
+.share-strip {
+    display: flex;
+    width: 100%;
+    height: 1rem;
+    // Seen on the white and on the blue cells too, and apart from the next day's strip
+    border: 1px solid rgba(5, 55, 66, 0.3);
+
+    &_part {
+        flex-basis: 0;
+        // However few answers it stands for, it can be seen
+        min-width: 0.6rem;
+    }
+}
+
+.poll-answers_legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 1.4rem;
+    color: #666;
+
+    &-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.6rem;
+    }
+
+    i {
+        width: 1.8rem;
+        height: 1rem;
+        border: 1px solid rgba(5, 55, 66, 0.3);
+    }
 }
 
 .weight-picker {

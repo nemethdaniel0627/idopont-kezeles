@@ -2,14 +2,24 @@
 // (server/pollSlots.js); the labels are only shown, so they can be changed freely. Each weight's color is in
 // polls.scss (`.weight-0` ...). A slot that is not marked has weight 0.
 export const ANSWER_OPTIONS = [
+  { weight: 3, label: "Megfelelő" },
+  { weight: 2, label: "Megoldható" },
+  { weight: 1, label: "Nem igazán" },
     { weight: 0, label: "Biztos nem" },
-    { weight: 1, label: "Nem igazán" },
-    { weight: 2, label: "Megoldható" },
-    { weight: 3, label: "Megfelelő" },
 ];
 export const DEFAULT_WEIGHT = 3;
 
 export const weightLabel = weight => ANSWER_OPTIONS.find(option => option.weight === weight).label;
+
+// The order of the answers in a cell's strip: the best first
+export const STRIP_ORDER = ANSWER_OPTIONS.map(option => option.weight).sort((a, b) => b - a);
+
+// How many of the answers give the slot each weight, by weight: [1, 0, 2, 5]
+export function countWeights(answers, slot) {
+    const counts = ANSWER_OPTIONS.map(() => 0);
+    answers.forEach(answer => { counts[answer.weights[slot] || 0] += 1; });
+    return counts;
+}
 
 // The marked slots with their weights, as a Map: only the ones above 0
 export const toWeightMap = weights => new Map(Object.entries(weights || {}).filter(([, weight]) => weight > 0));

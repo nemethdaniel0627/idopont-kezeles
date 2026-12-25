@@ -1,9 +1,16 @@
-import { ANSWER_OPTIONS, DEFAULT_WEIGHT, toWeightMap, weightLabel, withWeight } from "./answerWeights";
+import { ANSWER_OPTIONS, DEFAULT_WEIGHT, STRIP_ORDER, countWeights, toWeightMap, weightLabel, withWeight } from "./answerWeights";
 
-it("offers the weights 0 to 3, the last one being the default", () => {
-    expect(ANSWER_OPTIONS.map(option => option.weight)).toEqual([0, 1, 2, 3]);
-    expect(ANSWER_OPTIONS[ANSWER_OPTIONS.length - 1].weight).toBe(DEFAULT_WEIGHT);
+it("offers the weights 0 to 3 in any order, the best one being the default", () => {
+    expect(ANSWER_OPTIONS.map(option => option.weight).sort()).toEqual([0, 1, 2, 3]);
+    expect(DEFAULT_WEIGHT).toBe(3);
     ANSWER_OPTIONS.forEach(option => expect(weightLabel(option.weight)).toBe(option.label));
+});
+
+it("counts a slot's answers by weight, the ones that did not mark it as 0", () => {
+    const answers = [{ weights: { "kedd 09:00": 3 } }, { weights: { "kedd 09:00": 1, "kedd 10:00": 2 } }, { weights: { "kedd 09:00": 3 } }, { weights: {} }];
+    expect(countWeights(answers, "kedd 09:00")).toEqual([1, 1, 0, 2]);
+    expect(countWeights(answers, "kedd 11:00")).toEqual([4, 0, 0, 0]);
+    expect(STRIP_ORDER).toEqual([3, 2, 1, 0]);
 });
 
 it("marks slots with a weight; weight 0 takes the mark off", () => {
