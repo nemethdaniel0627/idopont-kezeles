@@ -459,7 +459,7 @@ export default function PollPage() {
                                 <span>A csík a válaszok aránya:</span>
                                 {STRIP_ORDER.map(w => <span key={w} className="poll-answers_legend-item"><i className={`weight-${w}`} />{weightLabel(w)}</span>)}
                             </p>
-                            <p className="admin-section_hint poll-answers_hint-mouse">Minél sötétebb egy {wholeDay ? "nap" : "idősáv"}, annál többen érnek rá; állj fölé az egérrel egy másodpercig, hogy lásd, ki mit válaszolt.</p>
+                            <p className="admin-section_hint poll-answers_hint-mouse">Minél sötétebb egy {wholeDay ? "nap" : "idősáv"}, annál többen érnek rá; állj fölé az egérrel, hogy lásd, ki mit válaszolt.</p>
                             <p className="admin-section_hint poll-answers_hint-touch">Minél sötétebb egy {wholeDay ? "nap" : "idősáv"}, annál többen érnek rá; koppints rá, hogy lásd, ki mit válaszolt.</p>
                         </>
                         : <></>}

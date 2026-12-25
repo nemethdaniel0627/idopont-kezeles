@@ -11,7 +11,7 @@ const LIGHTEST = [230, 233, 236];
 const DARKEST = [152, 161, 168];
 
 // The mouse has to stay still over a slot this long for the tooltip
-const HOVER_MS = 1000;
+const HOVER_MS = 300;
 
 // The availability grid: the poll's days as columns, its slots as rows (a single row when whole days are marked).
 // The times are on both sides, so they are close to every day on a wide screen; phones show only the left one.
