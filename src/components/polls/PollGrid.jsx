@@ -5,6 +5,11 @@ import ShareStrip from "./ShareStrip";
 import SlotTooltip from "./SlotTooltip";
 import useRangeSelect from "./useRangeSelect";
 
+// The gray of a slot while viewing, from (nearly) nobody to everybody available. Gray, so the strips' colors stand out on
+// it; the lightest is still darker than the white of a slot nobody marked.
+const LIGHTEST = [230, 233, 236];
+const DARKEST = [152, 161, 168];
+
 // The availability grid: the poll's days as columns, its slots as rows (a single row when whole days are marked).
 // The times are on both sides, so they are close to every day on a wide screen; phones show only the left one.
 // - editing: `selected` (a Map) has the weight of the marked slots, each slot has its weight's color, 0 when it is not
@@ -12,7 +17,7 @@ import useRangeSelect from "./useRangeSelect";
 //   rectangle between the first slot and the one under the pointer (useRangeSelect.js), so no slot is missed however
 //   fast the mouse moves; on a touch screen each tap marks a slot. A day's header marks the whole day. A thick line across the days shows where the slot under the mouse starts; while dragging, one
 //   at the top and one at the bottom of the rectangle.
-// - viewing: each slot is as blue as the share of respondents available then (`counts`, `total`), and the strip
+// - viewing: each slot is as dark a gray as the share of respondents available then (`counts`, `total`), and the strip
 //   across it shows how the answers are shared among the weights (`weightCounts(slot)`);
 //   clicking one shows who is available in `onSlotFocus`, and with a mouse a tooltip shows the same, with the names
 //   from `namesIn(slot)`. When the answers are hidden from the viewer, `ownSlots` (a Set) marks only the viewer's
@@ -62,8 +67,8 @@ export default function PollGrid({ days, times, slotMinutes, editing, selected, 
         if (editing) return undefined;
         const count = counts[slot] || 0;
         if (count === 0 || total === 0) return undefined;
-        // The page's blue (--calendar-blue), from pale to full; full when everyone is available
-        return { backgroundColor: `rgba(57, 162, 219, ${0.15 + 0.85 * (count / total)})` };
+        const share = count / total;
+        return { backgroundColor: `rgb(${LIGHTEST.map((from, i) => Math.round(from + (DARKEST[i] - from) * share)).join(", ")})` };
     };
 
     const endTime = times.length !== 0 ? toTime(toMinutes(times[times.length - 1]) + slotMinutes) : "";
