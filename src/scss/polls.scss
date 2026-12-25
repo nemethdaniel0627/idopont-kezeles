@@ -498,6 +498,8 @@ $strip-weights: (0: #e8635c, 1: #ffc21a, 2: #a3e6a0, 3: #14914f);
     // Thin, so the cell's own gray stays easy to see: about a twelfth of the cell's height. Drawn as a border, because
     // browsers round those to whole pixels: every row's strip is equally thick.
     --strip-height: 0.245rem;
+    // A thin outline, which sets the colors apart from the gray
+    border: 1px solid #fff;
 
     &_part {
         flex-basis: 0;
