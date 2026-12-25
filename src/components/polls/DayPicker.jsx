@@ -30,6 +30,13 @@ export default function DayPicker({ selected, stored = new Set(), onChange }) {
     const { isMouseClick, cellProps } = useRangeSelect({
         selected, setSelected: onChange,
         idsBetween: (from, to) => daysBetween(from, to).filter(canToggle),
+        // Every day turns to what the first one turned to
+        rangeValue: (day, goesOn) => selected.has(day) === goesOn,
+        paint: (before, days, value) => {
+            const next = new Set(before);
+            days.forEach(day => value ? next.add(day) : next.delete(day));
+            return next;
+        },
     });
     const click = (event, day) => {
         if (isMouseClick(event)) return;

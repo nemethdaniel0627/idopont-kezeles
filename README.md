@@ -12,6 +12,7 @@ with others (lettucemeet-like polls).
   - the organizer picks days and a time window;
   - respondents mark when they are available on a grid;
   - the common times are calculated;
+  - each slot gets one of four answers, from "surely not" to "good" (weights 0–3);
   - answers can be hidden from the respondents, and an email address can be required from them;
   - the organizer can edit the poll later: texts, settings, more days and a wider time window (the answers stay), and days that have passed can be taken out.
 - **Accounts:** registration, login, password reset, profile, "Foglalásaim" (my bookings), "Egyeztetéseim" (my polls).

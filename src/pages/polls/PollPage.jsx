@@ -15,6 +15,8 @@ import VisibilityIcon from '@mui/icons-material/Visibility';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
 import AdminPage from "../../components/AdminPage";
 import PollGrid from "../../components/polls/PollGrid";
+import WeightPicker from "../../components/polls/WeightPicker";
+import { DEFAULT_WEIGHT, toWeightMap, weightLabel } from "../../modules/answerWeights";
 import AnswerDialog from "../../components/polls/AnswerDialog";
 import { useAuth } from "../../auth/AuthContext";
 import { errorMessage } from "../../modules/api";
@@ -62,7 +64,9 @@ export default function PollPage() {
     });
     const [own, setOwn] = useState(null);
     const [editing, setEditing] = useState(false);
-    const [selected, setSelected] = useState(new Set());
+    // The marked slots with their weights, and the weight the next marked ones get
+    const [selected, setSelected] = useState(new Map());
+    const [weight, setWeight] = useState(DEFAULT_WEIGHT);
     const [respondent, setRespondent] = useState(null);
     const [dialogOpen, setDialogOpen] = useState(false);
     const [focusedSlot, setFocusedSlot] = useState(null);
@@ -118,9 +122,10 @@ export default function PollPage() {
         load();
     }, [load, user]);
 
-    const startEditing = (who, slots) => {
+    const startEditing = (who, weights) => {
         setRespondent(who);
-        setSelected(new Set(slots));
+        setSelected(toWeightMap(weights));
+        setWeight(DEFAULT_WEIGHT);
         setSaveError("");
         setFocusedSlot(null);
         setEditing(true);
@@ -134,7 +139,7 @@ export default function PollPage() {
                 setRespondent(who);
                 setDialogOpen(true);
             } else {
-                startEditing(who, own.slots);
+                startEditing(who, own.weights);
             }
         } else {
             setDialogOpen(true);
@@ -145,12 +150,12 @@ export default function PollPage() {
     const continueWithName = (values) => {
         setDialogOpen(false);
         if (own) {
-            startEditing(values, own.slots);
+            startEditing(values, own.weights);
             return;
         }
         const earlier = data.answers ? data.answers.find(answer => nameKey(answer.name) === nameKey(values.name)) : undefined;
         if (earlier) setMessage({ severity: "info", text: `Már van válasz ${earlier.name} névvel, most azt módosítod.` });
-        startEditing(values, earlier ? earlier.slots : pendingSlot ? [pendingSlot] : []);
+        startEditing(values, earlier ? earlier.weights : pendingSlot ? { [pendingSlot]: DEFAULT_WEIGHT } : {});
         setPendingSlot(null);
     };
 
@@ -190,7 +195,7 @@ export default function PollPage() {
         setSaving(true);
         setSaveError("");
         try {
-            const res = await axios.put(`/polls/${key}/answer`, { ...respondent, slots: [...selected], editKey });
+            const res = await axios.put(`/polls/${key}/answer`, { ...respondent, weights: Object.fromEntries(selected), editKey });
             const { answer, editKey: newKey } = res.data.result;
             const next = { name: answer.name, editKey: newKey || editKey };
             remember(key, next);
@@ -371,29 +376,33 @@ export default function PollPage() {
                             <p><strong>{respondent.name}</strong>, jelöld be, {wholeDay ? "mely napokon" : "mikor"} érsz rá!</p>
                             <p className="admin-section_hint poll-answers_hint-mouse">
                                 {wholeDay
-                                    ? "Kattints azokra a napokra, amikor ráérsz. Egérrel húzva, vagy a Shift billentyűt nyomva tartva több napot is kijelölhetsz vagy törölhetsz."
-                                    : "Egérrel húzva, vagy a Shift billentyűt nyomva tartva több idősávot is kijelölhetsz vagy törölhetsz. A nap nevére kattintva az egész napot kijelölöd vagy törlöd."}
+                                    ? "Válaszd ki, mennyire jó, majd kattints a napokra. Egérrel húzva, vagy a Shift billentyűt nyomva tartva több napot is megjelölhetsz."
+                                    : "Válaszd ki, mennyire jó, majd kattints az idősávokra. Egérrel húzva, vagy a Shift billentyűt nyomva tartva többet is megjelölhetsz, a nap nevére kattintva pedig az egész napot."}
+                                {` Amit nem jelölsz meg, az „${weightLabel(0)}”.`}
                             </p>
                             <p className="admin-section_hint poll-answers_hint-touch">
-                                {wholeDay ? "Koppints azokra a napokra, amikor ráérsz." : "Koppints az idősávokra, vagy a nap nevére az egész naphoz."}
+                                {wholeDay ? "Válaszd ki, mennyire jó, majd koppints a napokra." : "Válaszd ki, mennyire jó, majd koppints az idősávokra, vagy a nap nevére."}
                             </p>
                             {saveError !== "" ? <p className="reservation-form_error" role="alert">{saveError}</p> : <></>}
                             <div className="poll-answers_editing-actions">
-                                <Button onClick={() => setEditing(false)} disabled={saving}>Mégse</Button>
-                                {/* Shorter labels on phones, so the three buttons fit in one row */}
-                                <Button onClick={() => setDialogOpen(true)} disabled={saving} aria-label="Név, e-mail, telefon">
-                                    <span className="label-long">Név, e-mail, telefon</span><span className="label-short">Adataim</span>
-                                </Button>
-                                <Button variant="contained" onClick={() => save()} disabled={saving} aria-label={`Mentés (${selected.size} ${wholeDay ? "nap" : "sáv"})`}>
-                                    <span className="label-long">Mentés ({selected.size} {wholeDay ? "nap" : "sáv"})</span><span className="label-short">Mentés ({selected.size})</span>
-                                </Button>
+                                <WeightPicker value={weight} onChange={setWeight} disabled={saving} />
+                                <div className="poll-answers_editing-buttons">
+                                    <Button onClick={() => setEditing(false)} disabled={saving}>Mégse</Button>
+                                    {/* Shorter labels on phones, so the three buttons fit in one row */}
+                                    <Button onClick={() => setDialogOpen(true)} disabled={saving} aria-label="Név, e-mail, telefon">
+                                        <span className="label-long">Név, e-mail, telefon</span><span className="label-short">Adataim</span>
+                                    </Button>
+                                    <Button variant="contained" onClick={() => save()} disabled={saving} aria-label={`Mentés (${selected.size} ${wholeDay ? "nap" : "sáv"})`}>
+                                        <span className="label-long">Mentés ({selected.size} {wholeDay ? "nap" : "sáv"})</span><span className="label-short">Mentés ({selected.size})</span>
+                                    </Button>
+                                </div>
                             </div>
                         </div>
                         : <></>}
 
                     <div className="poll-answers_grid">
                         <PollGrid days={data.days} times={data.times} slotMinutes={poll.slotMinutes} editing={editing}
-                            selected={selected} setSelected={setSelected} counts={data.results ? data.results.counts : {}}
+                            selected={selected} setSelected={setSelected} weight={weight} counts={data.results ? data.results.counts : {}}
                             total={total} namesIn={namesIn} ownSlots={hidden ? new Set(own ? own.slots : []) : null}
                             focusedSlot={focusedSlot} onSlotFocus={slotClicked} />
                     </div>

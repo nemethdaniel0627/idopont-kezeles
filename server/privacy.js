@@ -2,6 +2,7 @@ const database = require('./database');
 const { verifyPassword } = require('./passwords');
 const { ValidationError } = require('./validation');
 const { encrypt, decrypt, decryptRow, lookupHash, ENCRYPTED_COLUMNS } = require('./encryption');
+const { weightsOf } = require('./pollSlots');
 
 // The user's data rights (GDPR): everything stored about them, deleting the account, and erasing contact
 // details that are no longer needed.
@@ -38,10 +39,10 @@ async function exportData(user) {
             (SELECT count(*)::int FROM "pollAnswers" a WHERE a."pollId" = p.id) AS "answerCount"
         FROM polls p WHERE "organizerId" = $1 ORDER BY "createdAt"`, [user.id])).map(row => decryptRow(row, ENCRYPTED_COLUMNS.polls));
     const pollAnswers = (await database.query(
-        `SELECT p.title AS poll, a.name, a."contactEmail", a."contactPhone", a.slots, a."createdAt", a."updatedAt"
+        `SELECT p.title AS poll, a.name, a."contactEmail", a."contactPhone", a.slots, a.weights, a."createdAt", a."updatedAt"
         FROM "pollAnswers" a JOIN polls p ON p.id = a."pollId"
         WHERE ${OWN_ANSWER} ORDER BY a."createdAt"`, ownParams(user)))
-        .map(row => ({ ...decryptRow(row, ENCRYPTED_COLUMNS.pollAnswers), poll: decrypt(row.poll) }));
+        .map(row => ({ ...decryptRow(row, ENCRYPTED_COLUMNS.pollAnswers), poll: decrypt(row.poll), weights: weightsOf(row) }));
     const logins = await database.query(
         `SELECT "createdAt", "expiresAt" FROM sessions WHERE "userId" = $1 AND "expiresAt" > now() ORDER BY "createdAt"`, [user.id]);
     return { exportedAt: new Date().toISOString(), account, bookings, polls, pollAnswers, logins };

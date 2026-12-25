@@ -146,8 +146,8 @@ release uses it instead of counting up.
   Without the key the new version refuses to start, and Cloud Run keeps the old one running. When it starts, it
   encrypts the data stored so far.
 - **Database changes** (when a version needs one, like `server/scripts/add-permissions.sql`,
-  `poll-15-minute-slots.sql`, `add-gdpr.sql`, `poll-whole-day-slots.sql` or
-  `poll-email-required.sql`; `npm run setup-db` already includes them all): **before** deploying that version, run the
+  `poll-15-minute-slots.sql`, `add-gdpr.sql`, `poll-whole-day-slots.sql`,
+  `poll-email-required.sql` or `poll-answer-weights.sql`; `npm run setup-db` already includes them all): **before** deploying that version, run the
   SQL in Supabase's **SQL Editor**.
 - **Logs:** Cloud Console → Cloud Run → idopont → Logs, or
   `gcloud run services logs read idopont --region <region>`.

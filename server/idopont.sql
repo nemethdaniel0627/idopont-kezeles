@@ -123,6 +123,8 @@ CREATE TABLE "pollAnswers" (
   "contactEmailHash" TEXT DEFAULT NULL,
   -- The available slots, e.g. "2026-11-03 09:30" or "kedd 09:30"
   "slots" TEXT[] NOT NULL DEFAULT '{}',
+  -- How good each of them is, in the same order: 1, 2 or 3 (a slot not listed is 0). Empty: 3 for each
+  "weights" SMALLINT[] NOT NULL DEFAULT '{}',
   "createdAt" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
   "updatedAt" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
   PRIMARY KEY (id),

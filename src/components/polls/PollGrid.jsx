@@ -1,20 +1,21 @@
 import React, { useState } from "react";
+import { weightLabel, withWeight } from "../../modules/answerWeights";
 import { WHOLE_DAY, dayHeader, slotId, timeRange, toMinutes, toTime } from "../../modules/pollSlots";
 import SlotTooltip from "./SlotTooltip";
 import useRangeSelect from "./useRangeSelect";
 
 // The availability grid: the poll's days as columns, its slots as rows (a single row when whole days are marked).
 // The times are on both sides, so they are close to every day on a wide screen; phones show only the left one.
-// - editing: the slots in `selected` (a Set) are marked. With a mouse, dragging, or moving with Shift held, marks or
-//   clears the rectangle between the first slot and the one under the pointer (useRangeSelect.js), so no slot is
-//   missed however fast the mouse moves; on a touch screen each tap toggles a slot. A day's header fills or clears
-//   the whole day. A thick line across the days shows where the slot under the mouse starts; while dragging, one
+// - editing: `selected` (a Map) has the weight of the marked slots, each slot has its weight's color, 0 when it is not
+//   in it. Marking gives a slot the chosen `weight`. With a mouse, dragging, or moving with Shift held, marks the
+//   rectangle between the first slot and the one under the pointer (useRangeSelect.js), so no slot is missed however
+//   fast the mouse moves; on a touch screen each tap marks a slot. A day's header marks the whole day. A thick line across the days shows where the slot under the mouse starts; while dragging, one
 //   at the top and one at the bottom of the rectangle.
 // - viewing: each slot is as blue as the share of respondents available then (`counts`, `total`);
 //   clicking one shows who is available in `onSlotFocus`, and with a mouse a tooltip shows the same, with the names
 //   from `namesIn(slot)`. When the answers are hidden from the viewer, `ownSlots` (a Set) marks only the viewer's
 //   own answer instead, and there is no tooltip.
-export default function PollGrid({ days, times, slotMinutes, editing, selected, setSelected, counts, total, namesIn, ownSlots, focusedSlot, onSlotFocus }) {
+export default function PollGrid({ days, times, slotMinutes, editing, selected, setSelected, weight, counts, total, namesIn, ownSlots, focusedSlot, onSlotFocus }) {
     const wholeDay = slotMinutes === WHOLE_DAY;
     // The slots of the rectangle between two cells, a cell being { day, time } indexes
     const slotsBetween = (from, to) => {
@@ -24,7 +25,7 @@ export default function PollGrid({ days, times, slotMinutes, editing, selected, 
         }
         return slots;
     };
-    const { range, over, isMouseClick, cellProps } = useRangeSelect({ enabled: editing, selected, setSelected, idsBetween: slotsBetween });
+    const { range, over, isMouseClick, cellProps } = useRangeSelect({ enabled: editing, selected, setSelected, idsBetween: slotsBetween, rangeValue: () => weight, paint: withWeight });
 
     // The cell under the mouse, for the tooltip. One tooltip serves every cell: a grid can have thousands of them.
     const [hoveredCell, setHoveredCell] = useState(null);
@@ -33,37 +34,24 @@ export default function PollGrid({ days, times, slotMinutes, editing, selected, 
     };
     const showsNames = !editing && !ownSlots && total > 0;
 
-    const mark = (slot, value) => setSelected(previous => {
-        if (previous.has(slot) === value) return previous;
-        const next = new Set(previous);
-        if (value) next.add(slot);
-        else next.delete(slot);
-        return next;
-    });
+    const mark = slots => setSelected(previous => withWeight(previous, slots, weight));
 
     const click = (event, slot) => {
         if (!editing) {
             onSlotFocus(slot === focusedSlot ? null : slot);
             return;
         }
-        if (!isMouseClick(event)) mark(slot, !selected.has(slot));
+        if (!isMouseClick(event)) mark([slot]);
     };
 
-    const toggleDay = day => {
-        if (!editing) return;
-        const daySlots = times.map(time => slotId(day, time));
-        const fill = !daySlots.every(slot => selected.has(slot));
-        setSelected(previous => {
-            const next = new Set(previous);
-            daySlots.forEach(slot => fill ? next.add(slot) : next.delete(slot));
-            return next;
-        });
+    const markDay = day => {
+        if (editing) mark(times.map(time => slotId(day, time)));
     };
 
     const keyDown = (event, slot) => {
         if (event.key === "Enter" || event.key === " ") {
             event.preventDefault();
-            if (editing) mark(slot, !selected.has(slot));
+            if (editing) mark([slot]);
             else click(event, slot);
         }
     };
@@ -91,8 +79,8 @@ export default function PollGrid({ days, times, slotMinutes, editing, selected, 
             {days.map(day => {
                 const header = dayHeader(day);
                 return (
-                    <button type="button" key={day} role="columnheader" className="poll-grid_day" onClick={() => toggleDay(day)}
-                        disabled={!editing} title={editing ? "Az egész nap kijelölése vagy törlése" : undefined}>
+                    <button type="button" key={day} role="columnheader" className="poll-grid_day" onClick={() => markDay(day)}
+                        disabled={!editing} title={editing ? "Az egész nap megjelölése" : undefined}>
                         <span className="poll-grid_day-top">{header.top}</span>
                         {header.bottom !== "" ? <span className="poll-grid_day-bottom">{header.bottom}</span> : <></>}
                     </button>
@@ -105,14 +93,15 @@ export default function PollGrid({ days, times, slotMinutes, editing, selected, 
                     <div className={timeClass(timeIndex)} role="rowheader">{wholeDay ? "Egész nap" : time}</div>
                     {days.map((day, dayIndex) => {
                         const slot = slotId(day, time);
+                        const slotWeight = editing ? selected.get(slot) || 0 : null;
                         const isSelected = editing ? selected.has(slot) : Boolean(ownSlots && ownSlots.has(slot));
                         const end = toTime(toMinutes(time) + slotMinutes);
                         const label = `${day} ${timeRange(time, end)}`;
                         return (
                             <div key={slot} role="gridcell" tabIndex={0} data-slot={slot}
-                                aria-label={editing ? label : ownSlots ? `${label}: ${isSelected ? "ráérsz" : "nem jelölted be"}` : `${label}: ${counts[slot] || 0}/${total}`}
+                                aria-label={editing ? `${label}: ${weightLabel(slotWeight)}` : ownSlots ? `${label}: ${isSelected ? "ráérsz" : "nem jelölted be"}` : `${label}: ${counts[slot] || 0}/${total}`}
                                 aria-selected={editing ? isSelected : slot === focusedSlot}
-                                className={`poll-grid_cell${isSelected ? " marked" : ""}${dayIndex === days.length - 1 ? " last" : ""}${!editing && slot === focusedSlot ? " focused" : ""}`}
+                                className={`poll-grid_cell${editing ? ` weight-${slotWeight}` : isSelected ? " marked" : ""}${dayIndex === days.length - 1 ? " last" : ""}${!editing && slot === focusedSlot ? " focused" : ""}`}
                                 style={cellStyle(slot)}
                                 {...cellProps({ day: dayIndex, time: timeIndex })}
                                 onClick={event => click(event, slot)}

@@ -2,7 +2,14 @@
 // The page's blue (--calendar-blue) and its light tints
 $available: #39a2db;
 $available-pale: #e8f4fb;
-$available-hover: #cde7f6;
+
+// The answers by weight (src/modules/answerWeights.js), from "surely not" to "good"
+$weights: (0: #f9d9d6, 1: #ffe28a, 2: #cdeed6, 3: #7fcfa0);
+@each $weight, $color in $weights {
+    .weight-#{$weight} {
+        background-color: $color;
+    }
+}
 
 .poll-page {
     display: flex;
@@ -73,11 +80,17 @@ $available-hover: #cde7f6;
         }
     }
 
-    &_editing-actions {
+    // The four answers on the left, the buttons on the right, or under them when they don't fit in one row
+    &_editing-actions,
+    &_editing-buttons {
         display: flex;
         justify-content: flex-end;
         flex-wrap: wrap;
         gap: 0.8rem;
+    }
+
+    &_editing-buttons {
+        margin-left: auto;
     }
 
     // Many days scroll sideways, the times stay in place
@@ -220,13 +233,17 @@ $available-hover: #cde7f6;
         }
     }
 
-    &_editing &_cell:hover {
-        background-color: $available-hover;
+    // While answering every slot has its weight's color; the lines between them are white, to be seen on each
+    &_editing &_cell {
+        border-color: #fff;
+
+        &:hover {
+            filter: brightness(0.94);
+        }
     }
 
-    // Marked: the slots being chosen, or the viewer's own answer when the others' are hidden
-    &_cell.marked,
-    &_editing &_cell.marked {
+    // The viewer's own answer when the others' are hidden
+    &_cell.marked {
         background-color: $available;
     }
 }
@@ -456,6 +473,64 @@ $available-hover: #cde7f6;
     box-shadow: 0 0.4rem 0.8rem rgba(0, 0, 0, 0.08);
 }
 
+.weight-picker {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.4rem 1rem;
+    // On the left, the buttons stay on the right
+    margin-right: auto;
+
+    &_label {
+        font-size: 1.4rem;
+        color: #444;
+    }
+
+    &_options {
+        display: flex;
+        gap: 0.6rem;
+    }
+
+    &_option {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+        padding: 0.6rem 1rem;
+        border: 0.3rem solid transparent;
+        border-radius: 0.6rem;
+        color: var(--calendar-dark);
+        font-size: 1.3rem;
+        font-weight: 500;
+        text-transform: uppercase;
+        white-space: nowrap;
+        cursor: pointer;
+
+        &.chosen {
+            border-color: var(--calendar-dark);
+        }
+
+        // The radio button itself is only seen as a ring around the box, when it is reached with the keyboard
+        input {
+            appearance: none;
+            -webkit-appearance: none;
+            position: absolute;
+            top: -0.3rem;
+            right: -0.3rem;
+            bottom: -0.3rem;
+            left: -0.3rem;
+            margin: 0;
+            border-radius: 0.6rem;
+            cursor: pointer;
+
+            &:focus-visible {
+                outline: 0.2rem solid $available;
+                outline-offset: 0.2rem;
+            }
+        }
+    }
+}
+
 // The closing time under the last slot: a short row, so its label stays inside the grid
 .poll-grid_end-time {
     height: 1.6rem;
@@ -630,8 +705,8 @@ $available-hover: #cde7f6;
         }
     }
 
-    .poll-answers_editing-actions {
-        flex-wrap: wrap;
+    .poll-answers_editing-actions,
+    .poll-answers_editing-buttons {
         gap: 0.4rem;
 
         .MuiButton-root {
@@ -640,5 +715,21 @@ $available-hover: #cde7f6;
             font-size: 1.3rem;
             white-space: nowrap;
         }
+    }
+
+    // Two by two
+    .weight-picker {
+        width: 100%;
+    }
+
+    .weight-picker_options {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.4rem;
+        width: 100%;
+    }
+
+    .weight-picker_option {
+        padding: 0.3rem 0.6rem;
     }
 }

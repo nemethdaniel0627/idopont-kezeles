@@ -3,7 +3,7 @@ const { WEEK_DAYS } = require('./recurrence');
 const { ValidationError, HttpError, toTitle } = require('./validation');
 const { toEmail, toPhone } = require('./auth');
 const { createToken, hashToken } = require('./passwords');
-const { daysOf, timesOf, slotsOf, computeResults, isClosed, toMinutes } = require('./pollSlots');
+const { MAX_WEIGHT, daysOf, timesOf, slotsOf, weightsOf, computeResults, isClosed, toMinutes } = require('./pollSlots');
 const { encrypt, decrypt, decryptRow, lookupHash, ENCRYPTED_COLUMNS } = require('./encryption');
 
 // Rows as stored, with the personal data decrypted
@@ -24,7 +24,7 @@ const COLUMNS = `id, "publicKey", "organizerId", title, description, mode, dates
     to_char("dayStart", 'HH24:MI') AS "dayStart", to_char("dayEnd", 'HH24:MI') AS "dayEnd", "slotMinutes",
     "meetingMinutes", deadline, "timeZone", "answersVisible", "emailRequired", "closedAt",
     "createdAt"`;
-const ANSWER_COLUMNS = `id, name, "userId", "contactEmail", "contactPhone", slots, "createdAt", "updatedAt"`;
+const ANSWER_COLUMNS = `id, name, "userId", "contactEmail", "contactPhone", slots, weights, "createdAt", "updatedAt"`;
 
 const isEmpty = value => value === undefined || value === null || value === '';
 
@@ -187,20 +187,36 @@ function toPollChanges(poll, body, now = new Date()) {
 // "Kiss  Anna " and "kiss anna" are the same respondent
 const toNameKey = name => name.trim().replace(/\s+/g, ' ').toLowerCase();
 
+// The weight of each slot in the request: { "<slot>": 0-3 }. A page opened before there were weights sends only the
+// list of the marked slots, which are all good.
+function toWeights(body) {
+    if (body.weights === undefined) {
+        if (!Array.isArray(body.slots)) throw new ValidationError('Hibás időpontok!');
+        return new Map(body.slots.map(slot => [slot, MAX_WEIGHT]));
+    }
+    if (body.weights === null || typeof body.weights !== 'object' || Array.isArray(body.weights)) throw new ValidationError('Hibás időpontok!');
+    const weights = new Map(Object.entries(body.weights));
+    if ([...weights.values()].some(weight => !Number.isInteger(weight) || weight < 0 || weight > MAX_WEIGHT)) {
+        throw new ValidationError('Hibás választás!');
+    }
+    return weights;
+}
+
 function toAnswerValues(poll, body) {
     const name = toTitle(body.name, 'Add meg a neved!').replace(/\s+/g, ' ');
     if (name.length > 50) throw new ValidationError('A név legfeljebb 50 karakter lehet!');
     const hasEmail = typeof body.contactEmail === 'string' && body.contactEmail.trim() !== '';
     if (poll.emailRequired && !hasEmail) throw new ValidationError('Add meg az e-mail címed, ennél az egyeztetésnél kötelező!');
-    if (!Array.isArray(body.slots)) throw new ValidationError('Hibás időpontok!');
+    const chosen = toWeights(body);
     const allSlots = slotsOf(poll);
-    const chosen = new Set(body.slots);
-    if ([...chosen].some(slot => !allSlots.includes(slot))) throw new ValidationError('Hibás időpont!');
+    if ([...chosen.keys()].some(slot => !allSlots.includes(slot))) throw new ValidationError('Hibás időpont!');
+    const slots = allSlots.filter(slot => chosen.get(slot) > 0);
     return {
         name,
         nameKey: toNameKey(name),
         // In the poll's order
-        slots: allSlots.filter(slot => chosen.has(slot)),
+        slots,
+        weights: slots.map(slot => chosen.get(slot)),
         contactEmail: hasEmail ? toEmail(body.contactEmail) : '',
         contactPhone: toPhone(body.contactPhone),
     };
@@ -230,7 +246,7 @@ async function getByKey(key) {
 const canManage = (poll, user) => Boolean(user && (user.id === poll.organizerId || user.role === 'admin'));
 
 // What anyone may see of an answer, and what only its owner and the poll's managers may see
-const publicAnswer = answer => ({ id: answer.id, name: answer.name, slots: answer.slots });
+const publicAnswer = answer => ({ id: answer.id, name: answer.name, slots: answer.slots, weights: weightsOf(answer) });
 const fullAnswer = answer => ({ ...publicAnswer(answer), contactEmail: answer.contactEmail, contactPhone: answer.contactPhone });
 
 function publicPoll(poll, organizerName) {
@@ -293,10 +309,10 @@ async function saveAnswer(poll, body, user, now = new Date()) {
         if (typeof body.editKey === 'string' && body.editKey !== '') {
             const rows = await database.query(
                 `UPDATE "pollAnswers" SET name = $3, "nameKey" = $4, slots = $5, "contactEmail" = $6, "contactPhone" = $7,
-                    "userId" = COALESCE("userId", $8), "contactEmailHash" = $9, "updatedAt" = now()
+                    "userId" = COALESCE("userId", $8), "contactEmailHash" = $9, weights = $10, "updatedAt" = now()
                 WHERE "pollId" = $1 AND "editKeyHash" = $2 RETURNING ${ANSWER_COLUMNS}`,
                 [poll.id, hashToken(body.editKey), stored.name, stored.nameKey, values.slots, stored.contactEmail,
-                    stored.contactPhone, userId, stored.contactEmailHash]);
+                    stored.contactPhone, userId, stored.contactEmailHash, values.weights]);
             if (rows.length) return { answer: fullAnswer(toAnswer(rows[0])), editKey: null };
             // An unknown key (e.g. from another browser's storage): go on by name
         }
@@ -304,16 +320,16 @@ async function saveAnswer(poll, body, user, now = new Date()) {
         const editKey = createToken();
         const rows = await database.query(
             `INSERT INTO "pollAnswers" ("pollId", name, "nameKey", "editKeyHash", "userId", "contactEmail", "contactPhone", slots,
-                "contactEmailHash")
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-            ON CONFLICT ("pollId", "nameKey") DO UPDATE SET slots = EXCLUDED.slots,
+                "contactEmailHash", weights)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+            ON CONFLICT ("pollId", "nameKey") DO UPDATE SET slots = EXCLUDED.slots, weights = EXCLUDED.weights,
                 "contactEmail" = CASE WHEN EXCLUDED."contactEmail" = '' THEN "pollAnswers"."contactEmail" ELSE EXCLUDED."contactEmail" END,
                 "contactPhone" = CASE WHEN EXCLUDED."contactPhone" = '' THEN "pollAnswers"."contactPhone" ELSE EXCLUDED."contactPhone" END,
                 "contactEmailHash" = CASE WHEN EXCLUDED."contactEmail" = '' THEN "pollAnswers"."contactEmailHash" ELSE EXCLUDED."contactEmailHash" END,
                 "userId" = COALESCE("pollAnswers"."userId", EXCLUDED."userId"), "updatedAt" = now()
             RETURNING ${ANSWER_COLUMNS}, (xmax = 0) AS created`,
             [poll.id, stored.name, stored.nameKey, hashToken(editKey), userId, stored.contactEmail, stored.contactPhone, values.slots,
-                stored.contactEmailHash]);
+                stored.contactEmailHash, values.weights]);
         const row = toAnswer(rows[0]);
         // Found by name: the stored contacts stay hidden unless the answer is the logged-in user's own,
         // so typing someone else's name never shows their email or phone
@@ -341,9 +357,13 @@ async function update(poll, body, now = new Date()) {
                 values.weekDays, values.dayStart, values.dayEnd, values.timeZone, values.emailRequired]);
         if (removedDays.length > 0) {
             await client.query(
-                `UPDATE "pollAnswers" SET slots = ARRAY(
-                    SELECT slot FROM unnest(slots) WITH ORDINALITY AS s(slot, position)
-                    WHERE split_part(slot, ' ', 1) <> ALL($2::text[]) ORDER BY position)
+                `UPDATE "pollAnswers" SET
+                    slots = ARRAY(
+                        SELECT slot FROM unnest(slots) WITH ORDINALITY AS s(slot, position)
+                        WHERE split_part(slot, ' ', 1) <> ALL($2::text[]) ORDER BY position),
+                    weights = ARRAY(
+                        SELECT weight FROM unnest(slots, weights) WITH ORDINALITY AS s(slot, weight, position)
+                        WHERE split_part(slot, ' ', 1) <> ALL($2::text[]) AND weight IS NOT NULL ORDER BY position)
                 WHERE "pollId" = $1`, [poll.id, removedDays]);
         }
         return toPoll(rows[0]);

@@ -1,17 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 
 // Marking several cells at once with a mouse, for the poll grid and the day picker. A range goes from its first cell to
-// the one under the pointer, and every cell in it gets the value the first one turned to; while it is being drawn it can
+// the one under the pointer, and every cell in it gets the same value; while it is being drawn it can
 // also shrink, giving back what was there before. It is drawn by
 // - dragging with the button held,
 // - moving the mouse with Shift held, without the button, from the cell it was over when Shift went down,
 // - Shift + click: from the last clicked cell to this one.
 // On a touch screen, which has neither, each tap toggles a cell (the cell's own onClick, see isMouseClick).
 //
-// `selected` is a Set of ids. `idsBetween(from, to)` gives the ids of a range, from and to being whatever the cells pass
+// `selected` has the marked ids; what it is (a Set, a Map) is up to the caller:
+// - `rangeValue(id, goesOn)` is the value of a range starting at this cell; `goesOn` when the cell was just clicked, and
+//   the range goes on with what that click did;
+// - `paint(selected, ids, value)` returns a copy where the ids have the value.
+// `idsBetween(from, to)` gives the ids of a range, from and to being whatever the cells pass
 // to `cellProps`; from === to gives the cell's own id. Returns the range being drawn ({ from, ... } or null), the cell
 // under the mouse (`over`, or null; while drawing, the last one), and the cells' handlers.
-export default function useRangeSelect({ enabled = true, selected, setSelected, idsBetween }) {
+export default function useRangeSelect({ enabled = true, selected, setSelected, idsBetween, rangeValue, paint }) {
     const [range, setRangeState] = useState(null);
     const [over, setOverState] = useState(null);
     // The same as the states, for the handlers that run before the next render
@@ -70,13 +74,11 @@ export default function useRangeSelect({ enabled = true, selected, setSelected, 
         if (!enabled) lastClicked.current = null;
     }, [enabled]);
 
-    const isSelected = cell => selected.has(idsBetween(cell, cell)[0]);
+    const valueFrom = (cell, goesOn) => rangeValue(idsBetween(cell, cell)[0], goesOn);
 
     const extendTo = cell => {
         const { from, value, before } = rangeRef.current;
-        const next = new Set(before);
-        idsBetween(from, cell).forEach(id => value ? next.add(id) : next.delete(id));
-        setSelected(next);
+        setSelected(paint(before, idsBetween(from, cell), value));
     };
 
     const start = (from, value, by, to) => {
@@ -101,12 +103,12 @@ export default function useRangeSelect({ enabled = true, selected, setSelected, 
                 return;
             }
             if (lastClicked.current !== null) {
-                start(lastClicked.current, isSelected(lastClicked.current), "button", cell);
+                start(lastClicked.current, valueFrom(lastClicked.current, true), "button", cell);
                 return;
             }
         }
         lastClicked.current = cell;
-        start(cell, !isSelected(cell), "button", cell);
+        start(cell, valueFrom(cell, false), "button", cell);
     };
 
     const pointerEnter = (event, cell) => {
@@ -125,7 +127,7 @@ export default function useRangeSelect({ enabled = true, selected, setSelected, 
             const from = shiftFrom.current !== null ? shiftFrom.current : cell;
             // Right after clicking a cell the range goes on with it, instead of turning it back
             const goesOn = lastClicked.current !== null && idsBetween(from, from)[0] === idsBetween(lastClicked.current, lastClicked.current)[0];
-            start(from, goesOn ? isSelected(from) : !isSelected(from), "shift", cell);
+            start(from, valueFrom(from, goesOn), "shift", cell);
         }
     };
 
