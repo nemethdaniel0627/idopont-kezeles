@@ -49,7 +49,7 @@ export default function PollEdit() {
     const removed = removedDays(poll, form).length;
     const hasPastDays = poll.mode === "dates" && poll.dates.some(day => day < formatDay(new Date()));
 
-    // The new days can be taken back, and the stored ones that have passed; the calendar locks the others
+    // A day of the week; the stored ones are locked
     const toggleDay = day => setForm(previous => {
         const days = new Set(previous.days);
         if (days.has(day)) days.delete(day);
@@ -91,7 +91,7 @@ export default function PollEdit() {
                     {hasPastDays ? " Az elmúlt napok viszont igen: lapozz vissza hozzájuk, és kattints rájuk." : ""}
                 </p>
                 {poll.mode === "dates"
-                    ? <DayPicker selected={form.days} stored={storedDays} onToggle={toggleDay} />
+                    ? <DayPicker selected={form.days} stored={storedDays} onChange={days => set("days", days)} />
                     : <ToggleButtonGroup color="primary" value={[...form.days]} className="poll-create_week-days" aria-label="A hét napjai">
                         {WEEK_DAYS.map(day =>
                             <ToggleButton key={day} value={day} disabled={storedDays.has(day)} onClick={() => toggleDay(day)}>{day}</ToggleButton>
@@ -136,6 +136,11 @@ export default function PollEdit() {
                     visibilityNote={answerCount > 0 && changes.answersVisible === true
                         ? <Alert severity="warning">
                             Mindenki, akinél megvan a link, látni fogja az eddigi válaszokat is, amelyeket rejtett válaszokkal adtak.
+                        </Alert>
+                        : null}
+                    emailNote={answerCount > 0 && changes.emailRequired === true
+                        ? <Alert severity="info">
+                            Az eddigi válaszok e-mail cím nélkül is megmaradnak; aki módosítja a válaszát, annak már meg kell adnia.
                         </Alert>
                         : null}
                     timeZoneNote={answerCount > 0 && "timeZone" in changes

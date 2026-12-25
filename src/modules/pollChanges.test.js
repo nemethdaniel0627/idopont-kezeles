@@ -3,6 +3,7 @@ import { addedDays, addsSlots, pollChanges, removedDays, toEditForm } from "./po
 const poll = {
     title: "Csapatépítő", description: "", mode: "dates", dates: ["2026-11-03", "2026-11-04"], weekDays: null,
     dayStart: "09:00", dayEnd: "17:00", deadline: "2026-11-01T10:00:00.000Z", timeZone: "Europe/Budapest", answersVisible: true,
+    emailRequired: false,
 };
 
 test("an untouched form changes nothing", () => {
@@ -13,9 +14,9 @@ test("an untouched form changes nothing", () => {
 });
 
 test("only the changed fields are sent", () => {
-    const form = { ...toEditForm(poll), description: "Hol?", days: new Set([...poll.dates, "2026-11-05"]), dayEnd: "18:00", answersVisible: false };
+    const form = { ...toEditForm(poll), description: "Hol?", days: new Set([...poll.dates, "2026-11-05"]), dayEnd: "18:00", answersVisible: false, emailRequired: true };
     expect(pollChanges(poll, form)).toEqual({
-        description: "Hol?", dates: ["2026-11-03", "2026-11-04", "2026-11-05"], dayEnd: "18:00", answersVisible: false,
+        description: "Hol?", dates: ["2026-11-03", "2026-11-04", "2026-11-05"], dayEnd: "18:00", answersVisible: false, emailRequired: true,
     });
 });
 

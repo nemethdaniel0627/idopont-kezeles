@@ -13,10 +13,10 @@ function timeZones() {
     return [DEFAULT_TIME_ZONE, ...zones.filter(zone => zone !== DEFAULT_TIME_ZONE)];
 }
 
-// The deadline, the visibility of the answers and the time zone, for a new poll and for editing one.
-// `form` has hasDeadline, deadline, answersVisible and timeZone; `set(field, value)` changes one of them.
-// The notes are shown under the visibility and the time zone.
-export default function PollSettings({ form, set, visibilityNote, timeZoneNote }) {
+// The deadline, the visibility of the answers, the required email and the time zone, for a new poll and for editing one.
+// `form` has hasDeadline, deadline, answersVisible, emailRequired and timeZone; `set(field, value)` changes one of
+// them. The notes are shown under the visibility, the required email and the time zone.
+export default function PollSettings({ form, set, visibilityNote, emailNote, timeZoneNote }) {
     const zones = useMemo(timeZones, []);
     return (
         <>
@@ -35,6 +35,9 @@ export default function PollSettings({ form, set, visibilityNote, timeZoneNote }
                 ? <p className="admin-section_hint">Így csak te és az adminok látjátok, ki mikor ér rá.</p>
                 : <></>}
             {visibilityNote || <></>}
+            <FormControlLabel label="A válaszadáshoz kötelező e-mail címet megadni"
+                control={<Checkbox checked={form.emailRequired} onChange={() => set("emailRequired", !form.emailRequired)} />} />
+            {emailNote || <></>}
 
             {/* Rarely changed, so out of the way */}
             <Accordion disableGutters elevation={0} className="poll-create_more">

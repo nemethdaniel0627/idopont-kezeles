@@ -2,7 +2,27 @@
 // The page's blue (--calendar-blue) and its light tints
 $available: #39a2db;
 $available-pale: #e8f4fb;
-$available-hover: #cde7f6;
+
+// The answers by weight (src/modules/answerWeights.js), from "surely not" to "good"
+$weights: (0: #f9d9d6, 1: #ffe28a, 2: #cdeed6, 3: #7fcfa0);
+@each $weight, $color in $weights {
+    .weight-#{$weight} {
+        background-color: $color;
+    }
+}
+
+// The same colors, stronger: for the thin strips of the answers' shares, seen on every gray of the cells
+$strip-weights: (0: #e8635c, 1: #ffc21a, 2: #6cc644, 3: #14914f);
+@each $weight, $color in $strip-weights {
+    .share-strip .weight-#{$weight} {
+        border-color: $color;
+    }
+
+    .poll-answers_legend .weight-#{$weight},
+    .slot-names .weight-#{$weight} {
+        background-color: $color;
+    }
+}
 
 .poll-page {
     display: flex;
@@ -73,11 +93,17 @@ $available-hover: #cde7f6;
         }
     }
 
-    &_editing-actions {
+    // The four answers on the left, the buttons on the right, or under them when they don't fit in one row
+    &_editing-actions,
+    &_editing-buttons {
         display: flex;
         justify-content: flex-end;
         flex-wrap: wrap;
         gap: 0.8rem;
+    }
+
+    &_editing-buttons {
+        margin-left: auto;
     }
 
     // Many days scroll sideways, the times stay in place
@@ -220,13 +246,23 @@ $available-hover: #cde7f6;
         }
     }
 
-    &_editing &_cell:hover {
-        background-color: $available-hover;
+    // The strip of the answers is in the middle of its cell
+    &_cell {
+        display: flex;
+        align-items: center;
     }
 
-    // Marked: the slots being chosen, or the viewer's own answer when the others' are hidden
-    &_cell.marked,
-    &_editing &_cell.marked {
+    // While answering every slot has its weight's color; the lines between them are white, to be seen on each
+    &_editing &_cell {
+        border-color: #fff;
+
+        &:hover {
+            filter: brightness(0.94);
+        }
+    }
+
+    // The viewer's own answer when the others' are hidden
+    &_cell.marked {
         background-color: $available;
     }
 }
@@ -253,6 +289,8 @@ $available-hover: #cde7f6;
 
 .day-picker {
     max-width: 42rem;
+    user-select: none;
+    -webkit-user-select: none;
 
     &_header {
         display: flex;
@@ -271,6 +309,10 @@ $available-hover: #cde7f6;
         grid-template-columns: repeat(7, 1fr);
         gap: 0.4rem;
         justify-items: center;
+    }
+
+    & &_hint {
+        margin: 1.2rem 0;
     }
 
     &_weekday {
@@ -450,6 +492,106 @@ $available-hover: #cde7f6;
     box-shadow: 0 0.4rem 0.8rem rgba(0, 0, 0, 0.08);
 }
 
+// How the answers to a slot are shared among the weights, from edge to edge of its cell
+.share-strip {
+    display: flex;
+    width: 100%;
+    // Thin, so the cell's own gray stays easy to see: about a twelfth of the cell's height. Drawn as a border, because
+    // browsers round those to whole pixels: every row's strip is equally thick.
+    --strip-height: 0.245rem;
+    // A thin outline, which sets the colors apart from the gray
+    // border: 1px solid #fff;
+
+    &_part {
+        flex-basis: 0;
+        border-top: var(--strip-height) solid;
+        // However few answers it stands for, it can be seen
+        min-width: 0.6rem;
+    }
+}
+
+// Whole days have a taller cell
+.poll-grid_whole-day .share-strip {
+    --strip-height: 0.44rem;
+}
+
+.poll-answers_legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 1.4rem;
+    color: #666;
+
+    &-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.6rem;
+    }
+
+    i {
+        width: 1.8rem;
+        height: 0.6rem;
+    }
+}
+
+.weight-picker {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.4rem 1rem;
+    // On the left, the buttons stay on the right
+    margin-right: auto;
+
+    &_label {
+        font-size: 1.4rem;
+        color: #444;
+    }
+
+    &_options {
+        display: flex;
+        gap: 0.6rem;
+    }
+
+    &_option {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+        padding: 0.6rem 1rem;
+        border: 0.3rem solid transparent;
+        border-radius: 0.6rem;
+        color: var(--calendar-dark);
+        font-size: 1.3rem;
+        font-weight: 500;
+        text-transform: uppercase;
+        white-space: nowrap;
+        cursor: pointer;
+
+        &.chosen {
+            border-color: var(--calendar-dark);
+        }
+
+        // The radio button itself is only seen as a ring around the box, when it is reached with the keyboard
+        input {
+            appearance: none;
+            -webkit-appearance: none;
+            position: absolute;
+            top: -0.3rem;
+            right: -0.3rem;
+            bottom: -0.3rem;
+            left: -0.3rem;
+            margin: 0;
+            border-radius: 0.6rem;
+            cursor: pointer;
+
+            &:focus-visible {
+                outline: 0.2rem solid $available;
+                outline-offset: 0.2rem;
+            }
+        }
+    }
+}
+
 // The closing time under the last slot: a short row, so its label stays inside the grid
 .poll-grid_end-time {
     height: 1.6rem;
@@ -475,6 +617,80 @@ $available-hover: #cde7f6;
 .poll-grid_end {
     height: 1.6rem;
     border-top: 1px solid #d8dee9;
+}
+
+// Who answered what for a slot, in the tooltip and in the dialog
+.slot-names {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    font-size: 1.4rem;
+    line-height: 1.5;
+
+    &_count {
+        font-size: 1.6rem;
+    }
+
+    // A long list scrolls under the count, without moving the page at its end
+    &_groups {
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    h3 {
+        display: flex;
+        align-items: center;
+        gap: 0.8rem;
+        margin: 0.6rem 0 0.2rem;
+        font-size: 1.4rem;
+        font-weight: bold;
+        color: inherit;
+    }
+
+    i {
+        flex: none;
+        width: 1.2rem;
+        height: 1.2rem;
+        border-radius: 0.3rem;
+    }
+
+    ul {
+        margin: 0;
+        padding: 0 0 0 2rem;
+        list-style: none;
+    }
+
+    li {
+        overflow-wrap: anywhere;
+    }
+}
+
+.slot-tooltip {
+    z-index: 10;
+    pointer-events: none;
+
+    // The mouse has to reach the list to scroll it
+    &.scrolls {
+        pointer-events: auto;
+    }
+
+    &_box {
+        margin: 0.6rem;
+        padding: 0.8rem 1.2rem;
+        display: flex;
+        max-width: 30rem;
+        max-height: min(30rem, 45vh);
+        border-radius: 0.6rem;
+        background: var(--calendar-dark);
+        color: #fff;
+        box-shadow: 0 0.2rem 0.8rem rgba(0, 0, 0, 0.25);
+    }
+
+    .slot-names_groups {
+        padding-right: 0.8rem;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(255, 255, 255, 0.5) transparent;
+    }
 }
 
 .poll-create_steps {
@@ -541,7 +757,8 @@ $available-hover: #cde7f6;
 }
 
 @media (pointer: coarse) {
-    .poll-answers_hint-mouse {
+    .poll-answers_hint-mouse,
+    .day-picker_hint {
         display: none;
     }
 
@@ -552,6 +769,10 @@ $available-hover: #cde7f6;
     // Slots big enough for a fingertip
     .poll-grid_cell {
         height: 3.6rem;
+    }
+
+    .share-strip {
+        --strip-height: 0.32rem;
     }
 }
 
@@ -588,8 +809,8 @@ $available-hover: #cde7f6;
         }
     }
 
-    .poll-answers_editing-actions {
-        flex-wrap: wrap;
+    .poll-answers_editing-actions,
+    .poll-answers_editing-buttons {
         gap: 0.4rem;
 
         .MuiButton-root {
@@ -598,5 +819,21 @@ $available-hover: #cde7f6;
             font-size: 1.3rem;
             white-space: nowrap;
         }
+    }
+
+    // Two by two
+    .weight-picker {
+        width: 100%;
+    }
+
+    .weight-picker_options {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.4rem;
+        width: 100%;
+    }
+
+    .weight-picker_option {
+        padding: 0.3rem 0.6rem;
     }
 }

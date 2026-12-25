@@ -28,7 +28,18 @@ function slotsOf(poll) {
     return daysOf(poll).flatMap(day => times.map(time => `${day} ${time}`));
 }
 
-// How many respondents marked each slot, and the times good for everyone: the slots every respondent
+// How good a slot is for a respondent: 0 (not available, also when not marked) to 3 (good). The labels are only in the
+// browser (src/modules/answerWeights.js).
+const MAX_WEIGHT = 3;
+
+// A stored answer's weights by slot, only the marked ones: { "2026-11-03 09:00": 2 }. Answers from before there were
+// weights have none stored: every slot they marked is good.
+function weightsOf({ slots, weights }) {
+    const known = Array.isArray(weights) && weights.length === slots.length;
+    return Object.fromEntries(slots.map((slot, index) => [slot, known ? weights[index] : MAX_WEIGHT]));
+}
+
+// How many respondents marked each slot (with any weight above 0), and the times good for everyone: the slots every respondent
 // marked, merged where they follow each other within a day, kept when at least the meeting length.
 function computeResults(poll, answers) {
     const counts = {};
@@ -68,4 +79,4 @@ function isClosed(poll, now = new Date()) {
     return poll.closedAt !== null || (poll.deadline !== null && new Date(poll.deadline) <= now);
 }
 
-module.exports = { daysOf, timesOf, slotsOf, computeResults, isClosed, toMinutes };
+module.exports = { MAX_WEIGHT, daysOf, timesOf, slotsOf, weightsOf, computeResults, isClosed, toMinutes };

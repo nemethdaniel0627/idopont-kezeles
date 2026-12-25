@@ -3,7 +3,7 @@ process.env.TZ = "Europe/Budapest";
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { daysOf, timesOf, slotsOf, computeResults, isClosed } = require("./pollSlots");
+const { daysOf, timesOf, slotsOf, weightsOf, computeResults, isClosed } = require("./pollSlots");
 const { toPollValues, toPollChanges, toAnswerValues, toNameKey } = require("./polls");
 
 const poll = {
@@ -24,6 +24,24 @@ test("a weekdays poll goes from Monday, and 30-minute slots fill the window up t
     assert.deepEqual(daysOf(weekly), ["hétfő", "péntek"]);
     assert.deepEqual(timesOf(weekly), ["22:30", "23:00", "23:30"]);
     assert.equal(slotsOf(weekly)[3], "péntek 22:30");
+});
+
+test("an answer gives each slot a weight from 0 to 3, and only the ones above 0 are stored", () => {
+    const values = toAnswerValues(poll, { name: "Anna", weights: { "2026-11-04 09:00": 1, "2026-11-03 10:00": 3, "2026-11-03 09:00": 2, "2026-11-03 11:00": 0 } });
+    assert.deepEqual(values.slots, ["2026-11-03 09:00", "2026-11-03 10:00", "2026-11-04 09:00"]);
+    assert.deepEqual(values.weights, [2, 3, 1]);
+    assert.deepEqual(weightsOf(values), { "2026-11-03 09:00": 2, "2026-11-03 10:00": 3, "2026-11-04 09:00": 1 });
+    for (const weight of [4, -1, 1.5, "3", null]) {
+        assert.throws(() => toAnswerValues(poll, { name: "Anna", weights: { "2026-11-03 09:00": weight } }), /Hibás választás/);
+    }
+    assert.throws(() => toAnswerValues(poll, { name: "Anna", weights: { "2026-11-05 09:00": 1 } }), /Hibás időpont!/);
+    assert.throws(() => toAnswerValues(poll, { name: "Anna", weights: ["2026-11-03 09:00"] }), /Hibás időpontok/);
+    assert.throws(() => toAnswerValues(poll, { name: "Anna" }), /Hibás időpontok/);
+});
+
+test("the slots of an answer without weights are all good", () => {
+    assert.deepEqual(toAnswerValues(poll, { name: "Anna", slots: ["2026-11-03 09:00"] }).weights, [3]);
+    assert.deepEqual(weightsOf({ slots: ["kedd 09:00", "kedd 10:00"], weights: [] }), { "kedd 09:00": 3, "kedd 10:00": 3 });
 });
 
 test("the result is where everyone is available, merged within a day", () => {
@@ -165,6 +183,21 @@ test("a change that would break the answers is refused", () => {
     refused({ deadline: "2026-10-31T12:00:00Z" }, /jövőben/);
     refused({ timeZone: "Mars/Olympus" }, /Hibás időzóna/);
     refused({ title: " " }, /Nincs megadva/);
+});
+
+test("a poll can require an email address from its respondents", () => {
+    assert.equal(toPollValues(body, now).emailRequired, false);
+    assert.equal(toPollValues({ ...body, emailRequired: true }, now).emailRequired, true);
+    assert.equal(toPollChanges({ ...stored, emailRequired: true }, { title: "Más" }, now).emailRequired, true);
+    assert.equal(toPollChanges({ ...stored, emailRequired: true }, { emailRequired: false }, now).emailRequired, false);
+    assert.throws(() => toPollChanges(stored, { emailRequired: "igen" }, now), /Hibás e-mail beállítás/);
+
+    const required = { ...poll, emailRequired: true };
+    assert.throws(() => toAnswerValues(required, { name: "Anna", slots: [] }), /Add meg az e-mail címed/);
+    assert.throws(() => toAnswerValues(required, { name: "Anna", slots: [], contactEmail: "  " }), /Add meg az e-mail címed/);
+    assert.throws(() => toAnswerValues(required, { name: "Anna", slots: [], contactEmail: "nem-email" }), /Hibás e-mail/);
+    assert.equal(toAnswerValues(required, { name: "Anna", slots: [], contactEmail: " Anna@Example.hu " }).contactEmail, "anna@example.hu");
+    assert.equal(toAnswerValues(poll, { name: "Anna", slots: [] }).contactEmail, "");
 });
 
 test("an answer may only have the poll's own slots, in the poll's order", () => {

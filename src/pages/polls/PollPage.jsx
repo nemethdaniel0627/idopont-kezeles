@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
 import {
@@ -15,6 +15,9 @@ import VisibilityIcon from '@mui/icons-material/Visibility';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
 import AdminPage from "../../components/AdminPage";
 import PollGrid from "../../components/polls/PollGrid";
+import SlotDialog from "../../components/polls/SlotDialog";
+import WeightPicker from "../../components/polls/WeightPicker";
+import { DEFAULT_WEIGHT, STRIP_ORDER, countWeights, groupNames, toWeightMap, weightLabel } from "../../modules/answerWeights";
 import AnswerDialog from "../../components/polls/AnswerDialog";
 import { useAuth } from "../../auth/AuthContext";
 import { errorMessage } from "../../modules/api";
@@ -22,6 +25,8 @@ import { copyText } from "../../modules/clipboard";
 import Calendar from "../../modules/Calendar";
 import { WHOLE_DAY, describeDays, durationText, rangeText, toMinutes, toTime } from "../../modules/pollSlots";
 import { privateLink, remember, remembered } from "../../modules/pollStorage";
+
+const REFRESH_MS = 30 * 1000;
 
 const nameKey = name => name.trim().replace(/\s+/g, " ").toLowerCase();
 
@@ -62,10 +67,15 @@ export default function PollPage() {
     });
     const [own, setOwn] = useState(null);
     const [editing, setEditing] = useState(false);
-    const [selected, setSelected] = useState(new Set());
+    // The marked slots with their weights, and the weight the next marked ones get
+    const [selected, setSelected] = useState(new Map());
+    const [weight, setWeight] = useState(DEFAULT_WEIGHT);
     const [respondent, setRespondent] = useState(null);
     const [dialogOpen, setDialogOpen] = useState(false);
     const [focusedSlot, setFocusedSlot] = useState(null);
+    // The slot whose answers are shown in a dialog
+    const [namesSlot, setNamesSlot] = useState(null);
+    const lastNames = useRef({ title: "", groups: [] });
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState("");
     const [newLink, setNewLink] = useState(false);
@@ -90,7 +100,12 @@ export default function PollPage() {
 
     const editKey = stored ? stored.editKey : undefined;
     const storedName = stored ? stored.name : undefined;
-    const load = useCallback(async () => {
+    // Only the last started load counts, so a slow earlier one can't bring back old answers
+    const lastLoad = useRef(0);
+    // `quiet`: in the background, a failure (e.g. no network for a moment) leaves the page as it is
+    const load = useCallback(async (quiet = false) => {
+        lastLoad.current += 1;
+        const id = lastLoad.current;
         try {
             const res = await axios.get(`/polls/${key}`);
             const { answers } = res.data.result;
@@ -107,9 +122,11 @@ export default function PollPage() {
                 const byName = answers.find(answer => nameKey(answer.name) === nameKey(storedName));
                 if (byName) mine = { contactEmail: "", contactPhone: "", ...byName };
             }
+            if (id !== lastLoad.current) return;
             setData(res.data.result);
             setOwn(mine);
         } catch (err) {
+            if (quiet || id !== lastLoad.current) return;
             setLoadError(errorMessage(err, "Nem sikerült betölteni az egyeztetést!"));
         }
     }, [key, editKey, storedName]);
@@ -118,9 +135,26 @@ export default function PollPage() {
         load();
     }, [load, user]);
 
-    const startEditing = (who, slots) => {
+    // Answers coming in while the page is open show up by themselves: checked every half a minute while the page is in
+    // view, and when the user comes back to it; not while this user is answering, or once the poll is closed
+    const refreshes = data !== null && !data.closed && !editing && !dialogOpen && !saving;
+    useEffect(() => {
+        if (!refreshes) return undefined;
+        const refresh = () => {
+            if (document.visibilityState === "visible") load(true);
+        };
+        const timer = setInterval(refresh, REFRESH_MS);
+        document.addEventListener("visibilitychange", refresh);
+        return () => {
+            clearInterval(timer);
+            document.removeEventListener("visibilitychange", refresh);
+        };
+    }, [refreshes, load]);
+
+    const startEditing = (who, weights) => {
         setRespondent(who);
-        setSelected(new Set(slots));
+        setSelected(toWeightMap(weights));
+        setWeight(DEFAULT_WEIGHT);
         setSaveError("");
         setFocusedSlot(null);
         setEditing(true);
@@ -128,7 +162,14 @@ export default function PollPage() {
 
     const answerButton = () => {
         if (own) {
-            startEditing({ name: own.name, contactEmail: own.contactEmail, contactPhone: own.contactPhone }, own.slots);
+            const who = { name: own.name, contactEmail: own.contactEmail, contactPhone: own.contactPhone };
+            // The email is required, but this answer has none (or it is not known here): asked first
+            if (data.poll.emailRequired && !own.contactEmail) {
+                setRespondent(who);
+                setDialogOpen(true);
+            } else {
+                startEditing(who, own.weights);
+            }
         } else {
             setDialogOpen(true);
         }
@@ -137,20 +178,29 @@ export default function PollPage() {
     // The same name as an earlier answer edits that answer, as on lettucemeet
     const continueWithName = (values) => {
         setDialogOpen(false);
+        if (own) {
+            startEditing(values, own.weights);
+            return;
+        }
         const earlier = data.answers ? data.answers.find(answer => nameKey(answer.name) === nameKey(values.name)) : undefined;
         if (earlier) setMessage({ severity: "info", text: `Már van válasz ${earlier.name} névvel, most azt módosítod.` });
-        startEditing(values, earlier ? earlier.slots : pendingSlot ? [pendingSlot] : []);
+        startEditing(values, earlier ? earlier.weights : pendingSlot ? { [pendingSlot]: DEFAULT_WEIGHT } : {});
         setPendingSlot(null);
     };
 
-    // Clicking the grid before answering starts answering, with that slot marked; otherwise it shows who is free then
-    const slotClicked = (slot) => {
-        if (slot !== null && !data.closed && !own && !editing) {
-            setPendingSlot(slot);
-            setDialogOpen(true);
-            return;
-        }
-        setFocusedSlot(slot);
+    // Starts answering with this slot marked
+    const answerFrom = (slot) => {
+        setPendingSlot(slot);
+        setDialogOpen(true);
+    };
+
+    // A mouse click on the grid before answering starts answering. Who answered what is shown by the grid's tooltip for a
+    // mouse, and by a dialog for a tap or a key. When there are no answers to show, a line under the grid says so.
+    const slotClicked = (slot, byMouse) => {
+        const showsNames = data.answers !== null && data.answers.length !== 0;
+        if (showsNames && !byMouse) setNamesSlot(slot);
+        else if (!data.closed && !own) answerFrom(slot);
+        else if (!showsNames) setFocusedSlot(slot === focusedSlot ? null : slot);
     };
 
     // While editing the dialog only changes the name and contacts
@@ -179,7 +229,7 @@ export default function PollPage() {
         setSaving(true);
         setSaveError("");
         try {
-            const res = await axios.put(`/polls/${key}/answer`, { ...respondent, slots: [...selected], editKey });
+            const res = await axios.put(`/polls/${key}/answer`, { ...respondent, weights: Object.fromEntries(selected), editKey });
             const { answer, editKey: newKey } = res.data.result;
             const next = { name: answer.name, editKey: newKey || editKey };
             remember(key, next);
@@ -190,7 +240,8 @@ export default function PollPage() {
             setOwn(answer);
             setEditing(false);
             setMessage({ severity: "success", text: "A válaszodat elmentettük." });
-            await load();
+            // A new name or key loads the page again by itself; this `load` still has the old ones, and would lose the answer
+            if (next.name === storedName && next.editKey === editKey) await load();
         } catch (err) {
             setSaveError(errorMessage(err, "Nem sikerült menteni a válaszodat!"));
         }
@@ -258,16 +309,19 @@ export default function PollPage() {
     const wholeDay = poll.slotMinutes === WHOLE_DAY;
     const pollLink = `${window.location.origin}/egyeztetes/${key}`;
     const total = data.answers ? data.answers.length : 0;
-    const namesIn = slot => data.answers ? data.answers.filter(answer => answer.slots.includes(slot)).map(answer => answer.name) : [];
-    const focused = focusedSlot ? (() => {
-        const [day, time] = focusedSlot.split(" ");
-        const names = namesIn(focusedSlot);
-        return { label: rangeText({ day, from: time, to: toTime(toMinutes(time) + poll.slotMinutes) }), names };
-    })() : null;
+    const namesIn = slot => groupNames(data.answers || [], slot);
+    const slotLabel = slot => {
+        const [day, time] = slot.split(" ");
+        return rangeText({ day, from: time, to: toTime(toMinutes(time) + poll.slotMinutes) });
+    };
 
     const common = data.results ? data.results.common : [];
     // Answers hidden from this viewer: the grid shows only their own answer
     const hidden = !data.answers;
+
+    // Kept while the dialog closes, so it does not empty on the way out
+    if (namesSlot !== null) lastNames.current = { title: slotLabel(namesSlot), groups: namesIn(namesSlot) };
+    const shownNames = lastNames.current;
 
     // Sharing is the main action; closing and deleting are kept apart in a menu
     const actions = <>
@@ -360,48 +414,60 @@ export default function PollPage() {
                             <p><strong>{respondent.name}</strong>, jelöld be, {wholeDay ? "mely napokon" : "mikor"} érsz rá!</p>
                             <p className="admin-section_hint poll-answers_hint-mouse">
                                 {wholeDay
-                                    ? "Kattints azokra a napokra, amikor ráérsz. Egérrel húzva több napot is kijelölhetsz vagy törölhetsz."
-                                    : "Egérrel húzva több idősávot is kijelölhetsz vagy törölhetsz. A nap nevére kattintva az egész napot kijelölöd vagy törlöd."}
+                                    ? "Válaszd ki, mennyire jó, majd kattints a napokra. Egérrel húzva, vagy a Shift billentyűt nyomva tartva több napot is megjelölhetsz."
+                                    : "Válaszd ki, mennyire jó, majd kattints az idősávokra. Egérrel húzva, vagy a Shift billentyűt nyomva tartva többet is megjelölhetsz, a nap nevére kattintva pedig az egész napot."}
+                                {` Amit nem jelölsz meg, az „${weightLabel(0)}”.`}
                             </p>
                             <p className="admin-section_hint poll-answers_hint-touch">
-                                {wholeDay ? "Koppints azokra a napokra, amikor ráérsz." : "Koppints az idősávokra, vagy a nap nevére az egész naphoz."}
+                                {wholeDay ? "Válaszd ki, mennyire jó, majd koppints a napokra." : "Válaszd ki, mennyire jó, majd koppints az idősávokra, vagy a nap nevére."}
                             </p>
                             {saveError !== "" ? <p className="reservation-form_error" role="alert">{saveError}</p> : <></>}
                             <div className="poll-answers_editing-actions">
-                                <Button onClick={() => setEditing(false)} disabled={saving}>Mégse</Button>
-                                {/* Shorter labels on phones, so the three buttons fit in one row */}
-                                <Button onClick={() => setDialogOpen(true)} disabled={saving} aria-label="Név, e-mail, telefon">
-                                    <span className="label-long">Név, e-mail, telefon</span><span className="label-short">Adataim</span>
-                                </Button>
-                                <Button variant="contained" onClick={() => save()} disabled={saving} aria-label={`Mentés (${selected.size} ${wholeDay ? "nap" : "sáv"})`}>
-                                    <span className="label-long">Mentés ({selected.size} {wholeDay ? "nap" : "sáv"})</span><span className="label-short">Mentés ({selected.size})</span>
-                                </Button>
+                                <WeightPicker value={weight} onChange={setWeight} disabled={saving} />
+                                <div className="poll-answers_editing-buttons">
+                                    <Button onClick={() => setEditing(false)} disabled={saving}>Mégse</Button>
+                                    {/* Shorter labels on phones, so the three buttons fit in one row */}
+                                    <Button onClick={() => setDialogOpen(true)} disabled={saving} aria-label="Név, e-mail, telefon">
+                                        <span className="label-long">Név, e-mail, telefon</span><span className="label-short">Adataim</span>
+                                    </Button>
+                                    <Button variant="contained" onClick={() => save()} disabled={saving} aria-label={`Mentés (${selected.size} ${wholeDay ? "nap" : "sáv"})`}>
+                                        <span className="label-long">Mentés ({selected.size} {wholeDay ? "nap" : "sáv"})</span><span className="label-short">Mentés ({selected.size})</span>
+                                    </Button>
+                                </div>
                             </div>
                         </div>
                         : <></>}
 
                     <div className="poll-answers_grid">
                         <PollGrid days={data.days} times={data.times} slotMinutes={poll.slotMinutes} editing={editing}
-                            selected={selected} setSelected={setSelected} counts={data.results ? data.results.counts : {}}
-                            total={total} ownSlots={hidden ? new Set(own ? own.slots : []) : null}
-                            focusedSlot={focusedSlot} onSlotFocus={slotClicked} />
+                            selected={selected} setSelected={setSelected} weight={weight} counts={data.results ? data.results.counts : {}}
+                            total={total} namesIn={namesIn} weightCounts={slot => countWeights(data.answers, slot)} ownSlots={hidden ? new Set(own ? own.slots : []) : null}
+                            focusedSlot={focusedSlot} onSlotClick={slotClicked} />
                     </div>
                     <p className="admin-section_hint poll-answers_zone">Az időpontok {poll.timeZone} időzóna szerint értendők.</p>
 
-                    {!editing && focused
+                    {!editing && focusedSlot
                         ? <p className="poll-answers_focused" role="status">
-                            <strong>{focused.label}</strong>: {hidden
+                            <strong>{slotLabel(focusedSlot)}</strong>: {hidden
                                 ? own && own.slots.includes(focusedSlot) ? "ráérsz." : own ? "ekkor nem jelölted be, hogy ráérsz." : "még nem válaszoltál."
-                                : total === 0
-                                ? "még senki sem válaszolt."
-                                : <>{focused.names.length}/{total} ráér{focused.names.length ? ` – ${focused.names.join(", ")}` : ""}</>}
+                                : "még senki sem válaszolt."}
                         </p>
                         : <></>}
                     {!editing && data.answers && data.answers.length
-                        ? <p className="admin-section_hint">Minél kékebb egy {wholeDay ? "nap" : "idősáv"}, annál többen érnek rá; kattints rá, hogy lásd, kik.</p>
+                        ? <>
+                            <p className="poll-answers_legend">
+                                <span>A csík a válaszok aránya:</span>
+                                {STRIP_ORDER.map(w => <span key={w} className="poll-answers_legend-item"><i className={`weight-${w}`} />{weightLabel(w)}</span>)}
+                            </p>
+                            <p className="admin-section_hint poll-answers_hint-mouse">Minél sötétebb egy {wholeDay ? "nap" : "idősáv"}, annál többen érnek rá; állj fölé az egérrel, hogy lásd, ki mit válaszolt.</p>
+                            <p className="admin-section_hint poll-answers_hint-touch">Minél sötétebb egy {wholeDay ? "nap" : "idősáv"}, annál többen érnek rá; koppints rá, hogy lásd, ki mit válaszolt.</p>
+                        </>
                         : <></>}
                     {!editing && !own && !data.closed
-                        ? <p className="admin-section_hint">Kattints egy {wholeDay ? "napra" : "idősávra"}, vagy az „Időpontjaim megadása” gombra a válaszadáshoz.</p>
+                        ? <>
+                            <p className="admin-section_hint poll-answers_hint-mouse">Kattints egy {wholeDay ? "napra" : "idősávra"}, vagy az „Időpontjaim megadása” gombra a válaszadáshoz.</p>
+                            <p className="admin-section_hint poll-answers_hint-touch">A válaszadáshoz koppints az „Időpontjaim megadása” gombra.</p>
+                        </>
                         : <></>}
 
                     {own && !editing
@@ -425,12 +491,16 @@ export default function PollPage() {
                 </section>
             </div>
 
+            <SlotDialog open={namesSlot !== null} title={shownNames.title} groups={shownNames.groups} onClose={() => setNamesSlot(null)}
+                onAnswer={!own && !data.closed ? () => { setNamesSlot(null); answerFrom(namesSlot); } : undefined} />
+
             <AnswerDialog open={dialogOpen}
                 initial={respondent || {
                     name: stored && stored.name ? stored.name : (user && user.name) || "",
                     contactEmail: user ? user.email : "", contactPhone: user ? user.phone : "",
                 }}
-                existingNames={data.answers && !editing ? data.answers.map(answer => answer.name) : []}
+                emailRequired={poll.emailRequired}
+                existingNames={data.answers && !editing && !own ? data.answers.map(answer => answer.name) : []}
                 onClose={() => { setDialogOpen(false); setPendingSlot(null); }}
                 onContinue={dialogContinue} />
 
