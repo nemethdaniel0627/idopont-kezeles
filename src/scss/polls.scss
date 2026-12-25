@@ -483,6 +483,41 @@ $available-hover: #cde7f6;
     border-top: 1px solid #d8dee9;
 }
 
+// Who is available in the slot under the mouse. It never gets in the mouse's way.
+.slot-tooltip {
+    z-index: 10;
+    pointer-events: none;
+
+    &_box {
+        margin: 0.6rem;
+        padding: 0.8rem 1.2rem;
+        max-width: min(60rem, 90vw);
+        border-radius: 0.6rem;
+        background: var(--calendar-dark);
+        color: #fff;
+        font-size: 1.4rem;
+        line-height: 1.5;
+        box-shadow: 0 0.2rem 0.8rem rgba(0, 0, 0, 0.25);
+    }
+
+    &_count {
+        font-size: 1.6rem;
+    }
+
+    ul {
+        display: grid;
+        column-gap: 1.6rem;
+        margin: 0.2rem 0 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    li {
+        max-width: 26rem;
+        overflow-wrap: anywhere;
+    }
+}
+
 .poll-create_steps {
     margin-bottom: 2rem;
 

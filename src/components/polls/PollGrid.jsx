@@ -1,5 +1,6 @@
-import React from "react";
+import React, { useState } from "react";
 import { WHOLE_DAY, dayHeader, slotId, timeRange, toMinutes, toTime } from "../../modules/pollSlots";
+import SlotTooltip from "./SlotTooltip";
 import useRangeSelect from "./useRangeSelect";
 
 // The availability grid: the poll's days as columns, its slots as rows (a single row when whole days are marked).
@@ -10,9 +11,10 @@ import useRangeSelect from "./useRangeSelect";
 //   the whole day. A thick line across the days shows where the slot under the mouse starts; while dragging, one
 //   at the top and one at the bottom of the rectangle.
 // - viewing: each slot is as blue as the share of respondents available then (`counts`, `total`);
-//   clicking one shows who is available in `onSlotFocus`. When the answers are hidden from the viewer,
-//   `ownSlots` (a Set) marks only the viewer's own answer instead.
-export default function PollGrid({ days, times, slotMinutes, editing, selected, setSelected, counts, total, ownSlots, focusedSlot, onSlotFocus }) {
+//   clicking one shows who is available in `onSlotFocus`, and with a mouse a tooltip shows the same, with the names
+//   from `namesIn(slot)`. When the answers are hidden from the viewer, `ownSlots` (a Set) marks only the viewer's
+//   own answer instead, and there is no tooltip.
+export default function PollGrid({ days, times, slotMinutes, editing, selected, setSelected, counts, total, namesIn, ownSlots, focusedSlot, onSlotFocus }) {
     const wholeDay = slotMinutes === WHOLE_DAY;
     // The slots of the rectangle between two cells, a cell being { day, time } indexes
     const slotsBetween = (from, to) => {
@@ -23,6 +25,13 @@ export default function PollGrid({ days, times, slotMinutes, editing, selected, 
         return slots;
     };
     const { range, over, isMouseClick, cellProps } = useRangeSelect({ enabled: editing, selected, setSelected, idsBetween: slotsBetween });
+
+    // The cell under the mouse, for the tooltip. One tooltip serves every cell: a grid can have thousands of them.
+    const [hoveredCell, setHoveredCell] = useState(null);
+    const pointerOver = event => {
+        if (event.pointerType === "mouse") setHoveredCell(event.target.closest(".poll-grid_cell"));
+    };
+    const showsNames = !editing && !ownSlots && total > 0;
 
     const mark = (slot, value) => setSelected(previous => {
         if (previous.has(slot) === value) return previous;
@@ -77,7 +86,7 @@ export default function PollGrid({ days, times, slotMinutes, editing, selected, 
 
     return (
         <div className={`poll-grid${editing ? " poll-grid_editing" : ""}${wholeDay ? " poll-grid_whole-day" : ""}`} role="grid"
-            style={{ "--poll-days": days.length }}>
+            style={{ "--poll-days": days.length }} onPointerOver={pointerOver} onPointerLeave={() => setHoveredCell(null)}>
             <div className="poll-grid_corner" role="columnheader" />
             {days.map(day => {
                 const header = dayHeader(day);
@@ -124,6 +133,9 @@ export default function PollGrid({ days, times, slotMinutes, editing, selected, 
             {/* Row 1 is the days' header, column 1 the times */}
             {lines.map((index, i) =>
                 <div key={i} className="poll-grid_line" aria-hidden="true" style={{ gridRow: index + 2, gridColumn: `2 / ${days.length + 2}` }} />)}
+            {showsNames && hoveredCell !== null
+                ? <SlotTooltip anchor={hoveredCell} names={namesIn(hoveredCell.dataset.slot)} total={total} />
+                : <></>}
         </div>
     );
 }

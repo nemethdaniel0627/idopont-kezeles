@@ -394,7 +394,7 @@ export default function PollPage() {
                     <div className="poll-answers_grid">
                         <PollGrid days={data.days} times={data.times} slotMinutes={poll.slotMinutes} editing={editing}
                             selected={selected} setSelected={setSelected} counts={data.results ? data.results.counts : {}}
-                            total={total} ownSlots={hidden ? new Set(own ? own.slots : []) : null}
+                            total={total} namesIn={namesIn} ownSlots={hidden ? new Set(own ? own.slots : []) : null}
                             focusedSlot={focusedSlot} onSlotFocus={slotClicked} />
                     </div>
                     <p className="admin-section_hint poll-answers_zone">Az időpontok {poll.timeZone} időzóna szerint értendők.</p>
@@ -409,7 +409,10 @@ export default function PollPage() {
                         </p>
                         : <></>}
                     {!editing && data.answers && data.answers.length
-                        ? <p className="admin-section_hint">Minél kékebb egy {wholeDay ? "nap" : "idősáv"}, annál többen érnek rá; kattints rá, hogy lásd, kik.</p>
+                        ? <>
+                            <p className="admin-section_hint poll-answers_hint-mouse">Minél kékebb egy {wholeDay ? "nap" : "idősáv"}, annál többen érnek rá; vidd fölé az egeret, hogy lásd, kik.</p>
+                            <p className="admin-section_hint poll-answers_hint-touch">Minél kékebb egy {wholeDay ? "nap" : "idősáv"}, annál többen érnek rá; koppints rá, hogy lásd, kik.</p>
+                        </>
                         : <></>}
                     {!editing && !own && !data.closed
                         ? <p className="admin-section_hint">Kattints egy {wholeDay ? "napra" : "idősávra"}, vagy az „Időpontjaim megadása” gombra a válaszadáshoz.</p>
