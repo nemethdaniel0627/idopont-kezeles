@@ -111,7 +111,8 @@ export default function PollGrid({ days, times, slotMinutes, editing, selected, 
                                 {...cellProps({ day: dayIndex, time: timeIndex })}
                                 onClick={event => click(event, slot)}
                                 onKeyDown={event => keyDown(event, slot)}>
-                                {shares ? <ShareStrip counts={shares} /> : <></>}
+                                {/* Nothing where nobody marked the slot: a grid full of "surely not" strips would hide the rest */}
+                                {shares && counts[slot] > 0 ? <ShareStrip counts={shares} /> : <></>}
                             </div>
                         );
                     })}
